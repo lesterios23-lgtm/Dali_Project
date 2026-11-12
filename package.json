@@ -1,0 +1,28 @@
+{
+  "name": "DaliResolve",
+  "version": "1.0.0",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node index.js",
+    "xian-start": "node index.js",
+    "xian": "node --watch index.js",
+    "migrate": "node migrate.js",
+    "create:manager": "node scripts/createManager.js",
+    "setup:gmail": "node scripts/setup-gmail.js",
+    "create:model": "node create.js model",
+    "create:controller": "node create.js controller"
+  },
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "dotenv": "^18.0.9",
+    "express": "^4.19.2",
+    "express-session": "^1.17.3",
+    "hbs": "^4.2.0",
+    "inquirer": "^9.2.15",
+    "multer": "^2.5.0",
+    "mysql2": "^3.9.2",
+    "nodemailer": "^10.5.0",
+    "sequelize": "^6.37.3"
+  }
+}

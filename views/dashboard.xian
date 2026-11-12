@@ -1,0 +1,64 @@
+{{> head}}
+<body class="app-page">
+  <div class="app-shell">
+    {{> app-sidebar}}
+    <main class="main-area">
+      {{> app-header}}
+      <section class="page-content">
+        <div class="welcome-row dashboard-welcome">
+          <div><span class="eyebrow">YOUR SUPPORT SPACE</span><h1>Good day, {{greeting}} <span class="wave">✦</span></h1><p class="muted">A clear view of your complaints and the latest support activity.</p></div>
+          <div class="welcome-actions"><a href="/complaints" class="button button-secondary">View complaints <span aria-hidden="true">→</span></a>{{#if isCustomer}}<a href="/complaints/new" class="button button-primary"><svg class="button-icon" aria-hidden="true" viewBox="0 0 20 20" fill="none"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> File a complaint</a>{{/if}}</div>
+        </div>
+        <div class="stat-grid">
+          <article class="stat-card"><span class="stat-icon icon-lilac" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M7 4h8l4 4v12H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm8 0v5h4M9 13h7m-7 3h7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><p>Total complaints</p><strong>{{total}}</strong><small>All cases you can access</small></div></article>
+          <article class="stat-card"><span class="stat-icon icon-amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><div><p>In progress</p><strong>{{open}}</strong><small>Active cases needing attention</small></div></article>
+          <article class="stat-card"><span class="stat-icon icon-green" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m5 12 4.5 4.5L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><p>Resolved</p><strong>{{resolved}}</strong><small>Resolved or closed cases</small></div></article>
+          <article class="stat-card"><span class="stat-icon icon-rose" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3 2.8 19h18.4L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9v4m0 3h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><div><p>SLA overdue</p><strong>{{overdue}}</strong><small>Active cases past their target</small></div></article>
+        </div>
+        <div class="content-grid dashboard-content-grid">
+          <section class="panel recent-panel">
+            <div class="panel-heading"><div><h2>Recent complaints</h2><p class="muted">Latest activity across your cases.</p></div><a class="text-link" href="/complaints">View all <span aria-hidden="true">→</span></a></div>
+            {{#if recentComplaints.length}}
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Ticket</th><th>Subject</th><th>Status</th><th>Priority</th><th>Created</th></tr></thead>
+                <tbody>
+                  {{#each recentComplaints}}
+                  <tr>
+                    <td><a class="ticket-link" href="/complaints/{{this.id}}">{{this.ticketNo}}</a></td>
+                    <td><span class="table-primary">{{this.subject}}</span><small class="table-secondary">{{this.Category.name}}</small></td>
+                    <td><span class="status-pill status-{{slug this.status}}">{{this.status}}</span></td>
+                    <td><span class="priority-text priority-{{lowercase this.priority}}">{{this.priority}}</span></td>
+                    <td class="table-date">{{formatDate this.createdAt}}</td>
+                  </tr>
+                  {{/each}}
+                </tbody>
+              </table>
+            </div>
+            {{else}}
+              <div class="empty-state"><span class="empty-icon">▤</span><h3>No complaints yet</h3><p>Your submitted and assigned cases will appear here.</p>{{#if isCustomer}}<a href="/complaints/new" class="button button-primary">File your first complaint</a>{{/if}}</div>
+            {{/if}}
+          </section>
+          <aside class="dashboard-side-stack">
+            <section class="panel overview-panel">
+              <div class="panel-heading"><div><h2>Case overview</h2><p class="muted">Your current service snapshot.</p></div><span class="overview-mark" aria-hidden="true">◎</span></div>
+              <div class="overview-metrics">
+                <div class="overview-metric"><span>In progress</span><strong>{{open}}</strong><span class="metric-dot dot-amber"></span></div>
+                <div class="overview-metric"><span>Resolved</span><strong>{{resolved}}</strong><span class="metric-dot dot-green"></span></div>
+                <div class="overview-metric"><span>SLA overdue</span><strong>{{overdue}}</strong><span class="metric-dot dot-rose"></span></div>
+              </div>
+              <a class="overview-link" href="/complaints">Review all complaints <span aria-hidden="true">→</span></a>
+            </section>
+            <section class="panel focus-panel">
+              <span class="focus-icon" aria-hidden="true">✳</span><span class="eyebrow">DALI CARE</span>
+              <h2>We’ll help make it right.</h2>
+              <p>Every complaint is tracked against its service target. You’ll see updates here as the team works on it.</p>
+              <div class="focus-divider"></div>
+              <div class="focus-note"><span aria-hidden="true">•</span><div><strong>{{unreadNotifications}} unread updates</strong><a href="/notifications">Check your notifications →</a></div></div>
+            </section>
+          </aside>
+        </div>
+      </section>
+    </main>
+  </div>
+{{> footer}}

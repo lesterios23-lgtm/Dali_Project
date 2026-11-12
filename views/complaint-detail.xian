@@ -1,0 +1,69 @@
+{{> head}}
+<body class="app-page">
+  <div class="app-shell">
+    {{> app-sidebar}}
+    <main class="main-area">
+      {{> app-header}}
+      <section class="page-content">
+        <a href="/complaints" class="back-link">← Back to complaints</a>
+        <div class="detail-title-row"><div><span class="eyebrow">{{complaint.ticketNo}} · {{complaint.Category.name}}</span><h1>{{complaint.subject}}</h1><p class="muted">Submitted by {{complaint.customer.name}} on {{formatDate complaint.createdAt}}</p></div><span class="status-pill status-large status-{{slug complaint.status}}">{{complaint.status}}</span></div>
+        {{#if overdue}}<div class="alert alert-warning"><strong>SLA overdue.</strong> The service target for this active case has passed.</div>{{/if}}
+        <div class="detail-grid">
+          <div class="detail-main">
+            <section class="panel detail-panel"><div class="panel-heading"><div><h2>Complaint details</h2><p class="muted">Priority: <span class="priority-text priority-{{lowercase complaint.priority}}">{{complaint.priority}}</span></p></div></div><p class="description-copy">{{complaint.description}}</p></section>
+            {{#if canReview}}
+              <section class="panel detail-panel"><div class="panel-heading"><div><h2>Assignment</h2><p class="muted">Assign or reassign this case to an active staff member.</p></div></div>
+                <form method="POST" action="/complaints/{{complaint.id}}/decision" class="form-stack">
+                  <input type="hidden" name="_csrf" value="{{csrfToken}}">
+                  <label for="staffId">Assign to staff</label><select id="staffId" name="staffId" required><option value="">Choose staff member</option>{{#each staff}}<option value="{{this.id}}">{{this.name}}</option>{{/each}}</select>
+                  <label for="manager-note">Note or rejection reason</label><textarea id="manager-note" name="note" rows="3" maxlength="2000" placeholder="Add context for the customer or handler"></textarea>
+                  <div class="form-actions"><button class="button button-primary" name="action" value="assign" type="submit">Assign complaint</button>{{#if canReject}}<button class="button button-danger" name="action" value="reject" type="submit" formnovalidate>Reject complaint</button>{{/if}}</div>
+                </form>
+              </section>
+            {{/if}}
+            {{#if canUpdateStatus}}
+              <section class="panel detail-panel"><div class="panel-heading"><div><h2>Update case</h2><p class="muted">Move the ticket to its next valid stage.</p></div></div>
+                <form method="POST" action="/complaints/{{complaint.id}}/status" class="form-stack">
+                  <input type="hidden" name="_csrf" value="{{csrfToken}}">
+                  <label for="next-status">Next status</label><select id="next-status" name="status">{{#each statusOptions}}<option value="{{this}}">{{this}}</option>{{/each}}</select>
+                  <label for="status-note">Update for the case history</label><textarea id="status-note" name="note" rows="3" maxlength="2000" placeholder="Resolution details are required when marking a case resolved."></textarea>
+                  <div class="form-actions"><button class="button button-primary" type="submit">Save update</button></div>
+                </form>
+              </section>
+            {{/if}}
+            {{#if canGiveFeedback}}
+              <section class="panel detail-panel feedback-panel"><div class="panel-heading"><div><h2>Is this resolved for you?</h2><p class="muted">Your feedback helps us improve.</p></div></div>
+                <form method="POST" action="/complaints/{{complaint.id}}/feedback" class="form-stack">
+                  <input type="hidden" name="_csrf" value="{{csrfToken}}">
+                  <label for="rating">Rate your experience (1–5)</label><select id="rating" name="rating" required><option value="">Choose a rating</option><option value="5">5 — Excellent</option><option value="4">4 — Good</option><option value="3">3 — Okay</option><option value="2">2 — Poor</option><option value="1">1 — Very poor</option></select>
+                  <label for="feedback-comment">Optional feedback</label><textarea id="feedback-comment" name="comment" rows="3" maxlength="2000" placeholder="Tell us more"></textarea>
+                  <label for="satisfied">Resolution outcome</label><select id="satisfied" name="satisfied"><option value="yes">Yes, close my complaint</option><option value="no">No, reopen and continue investigating</option></select>
+                  <div class="form-actions"><button class="button button-primary" type="submit">Send feedback</button></div>
+                </form>
+              </section>
+            {{/if}}
+            {{#if complaint.Feedback}}<section class="panel detail-panel"><h2>Customer feedback</h2><p class="rating-display">{{complaint.Feedback.rating}} / 5</p><p>{{complaint.Feedback.comment}}</p></section>{{/if}}
+            <section class="panel detail-panel"><div class="panel-heading"><div><h2>Evidence</h2><p class="muted">Photos and documents attached to this ticket.</p></div></div>
+              {{#if complaint.Attachments.length}}<div class="attachment-list">{{#each complaint.Attachments}}<a class="attachment-item" href="/attachments/{{this.id}}"><span>▧</span><div><strong>{{this.fileName}}</strong><small>{{this.mimeType}} · {{this.sizeBytes}} bytes</small></div><b>↓</b></a>{{/each}}</div>{{else}}<p class="muted empty-copy">No evidence attached.</p>{{/if}}
+              {{#if canUploadEvidence}}<form method="POST" action="/complaints/{{complaint.id}}/attachments" enctype="multipart/form-data" class="form-stack comment-form"><input type="hidden" name="_csrf" value="{{csrfToken}}"><label>Add evidence <span class="label-hint">JPG, PNG · up to 5 MB each</span></label><div class="evidence-actions"><input class="evidence-input" id="camera-more-evidence" type="file" name="evidence" accept="image/*" capture="environment" aria-label="Take a photo"><label class="button button-secondary evidence-button" for="camera-more-evidence"><svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v11H3V8a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" stroke="currentColor" stroke-width="1.7"/></svg> Take a photo</label></div><div class="selected-files" aria-live="polite"></div><div class="form-hint">You can attach up to five files total. Each file must be 5 MB or smaller.</div><div class="form-actions"><button class="button button-secondary" type="submit">Upload evidence <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7 9m5-5 5 5M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></form>{{/if}}
+            </section>
+            <section class="panel detail-panel"><div class="panel-heading"><div><h2>Conversation</h2><p class="muted">Messages related to this complaint.</p></div></div>
+              {{#if complaint.Comments.length}}<div class="comment-list">{{#each complaint.Comments}}<article class="comment"><div class="comment-head"><strong>{{this.author.name}}</strong><span>{{formatDate this.createdAt}}</span>{{#if this.isInternal}}<em>Internal note</em>{{/if}}</div><p>{{this.message}}</p></article>{{/each}}</div>{{else}}<p class="muted empty-copy">No messages yet.</p>{{/if}}
+              {{#unless (eq complaint.status "Closed")}}<form method="POST" action="/complaints/{{complaint.id}}/comments" class="form-stack comment-form">
+                <input type="hidden" name="_csrf" value="{{csrfToken}}">
+                <label for="message">Add a message</label><textarea id="message" name="message" rows="3" maxlength="4000" placeholder="Write an update or ask a question…" required></textarea>
+                {{#if isStaff}}<label for="visibility">Visibility</label><select id="visibility" name="visibility"><option value="public">Visible to customer</option><option value="internal">Internal note only</option></select>{{/if}}
+                <div class="form-actions"><button class="button button-primary" type="submit">Send message</button></div>
+              </form>{{/unless}}
+            </section>
+          </div>
+          <aside class="detail-side">
+            <section class="panel side-detail-card"><h3>Ticket information</h3><dl class="detail-list"><div><dt>Ticket number</dt><dd>{{complaint.ticketNo}}</dd></div><div><dt>Category</dt><dd>{{complaint.Category.name}}</dd></div><div><dt>Priority</dt><dd>{{complaint.priority}}</dd></div><div><dt>Service target</dt><dd>{{formatDate complaint.slaDueAt}}</dd></div><div><dt>Customer</dt><dd>{{complaint.customer.name}}</dd></div></dl></section>
+            {{#if complaint.Assignments.length}}<section class="panel side-detail-card"><h3>Assigned handler</h3>{{#each complaint.Assignments}}<p class="handler-name">{{this.staff.name}}</p><small class="muted">Assigned {{formatDate this.assignedAt}}</small>{{/each}}</section>{{/if}}
+            <section class="panel side-detail-card"><h3>Case history</h3><ol class="timeline">{{#each complaint.StatusLogs}}<li><span class="timeline-dot"></span><div><strong>{{this.toStatus}}</strong><small>{{formatDate this.createdAt}} · {{this.actor.name}}</small>{{#if this.note}}<p>{{this.note}}</p>{{/if}}</div></li>{{/each}}</ol></section>
+          </aside>
+        </div>
+      </section>
+    </main>
+  </div>
+{{> footer}}

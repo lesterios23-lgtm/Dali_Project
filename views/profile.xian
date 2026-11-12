@@ -1,0 +1,241 @@
+{{> head}}
+<body class="app-page">
+  <div class="app-shell">
+    {{> app-sidebar}}
+    <main class="main-area">
+      {{> app-header}}
+      <section class="page-content profile-page">
+        <div class="page-title-row">
+          <div><span class="eyebrow">ACCOUNT</span><h1>My profile</h1><p class="muted">Manage your personal details, account information, and sign-in security.</p></div>
+          <a href="/dashboard" class="button button-secondary">Back to dashboard</a>
+        </div>
+
+        {{#if updated}}<div class="alert alert-success" role="status">Your profile has been updated.</div>{{/if}}
+        {{#if passwordChanged}}<div class="alert alert-success" role="status">Your password has been changed.</div>{{/if}}
+        {{#if pictureChanged}}<div class="alert alert-success" role="status">Your profile picture has been updated.</div>{{/if}}
+        {{#if message}}<div class="alert alert-error" role="alert">{{message}}</div>{{/if}}
+        {{#if formError}}<div class="alert alert-error" role="alert">{{formError}}</div>{{/if}}
+        {{#if passwordError}}<div class="alert alert-error" role="alert">{{passwordError}}</div>{{/if}}
+
+        <div class="profile-grid">
+          <aside class="profile-aside">
+            <section class="panel profile-card">
+              <div class="profile-avatar-wrap">
+                {{#if avatarUrl}}
+                  <img class="profile-avatar" src="{{avatarUrl}}" alt="{{profileUser.name}} profile picture">
+                {{else}}
+                  <span class="profile-avatar profile-avatar-fallback">{{initials profileUser.name}}</span>
+                {{/if}}
+              </div>
+              <h2>{{profileUser.name}}</h2>
+              <p class="profile-handle">@{{profileUser.username}}</p>
+              <div class="profile-badges">
+                <span class="role-pill">{{roleName}}</span>
+                <span class="status-pill {{#if profileUser.isActive}}status-resolved{{else}}status-rejected{{/if}}">{{#if profileUser.isActive}}Active{{else}}Disabled{{/if}}</span>
+              </div>
+              <form method="POST" action="/profile/picture" enctype="multipart/form-data" class="avatar-form">
+                <input type="hidden" name="_csrf" value="{{csrfToken}}">
+                <label for="profilePicture">Profile picture</label>
+                <input id="profilePicture" name="profilePicture" type="file" accept="image/jpeg,image/png,image/webp" required>
+                <button type="submit" class="button button-secondary button-wide">Upload picture</button>
+                <p class="form-hint">JPG, PNG, or WebP · up to 2 MB.</p>
+              </form>
+            </section>
+
+            <section class="panel profile-links-panel">
+              <div class="panel-heading"><div><h2>{{#if isManager}}Administration{{else}}Shortcuts{{/if}}</h2><p class="muted">{{#if isManager}}Manage the system and its people.{{else}}Jump to your support space.{{/if}}</p></div></div>
+              <nav class="profile-links">
+                {{#if isCustomer}}
+                  <a href="/complaints"><span class="profile-link-icon">▤</span><span><strong>My complaints</strong><small>Track your open concerns</small></span><b aria-hidden="true">→</b></a>
+                  <a href="/complaints?history=1"><span class="profile-link-icon">◷</span><span><strong>Complaint history</strong><small>Resolved and closed tickets</small></span><b aria-hidden="true">→</b></a>
+                  <a href="/complaints/new"><span class="profile-link-icon">＋</span><span><strong>File a complaint</strong><small>Start a new support ticket</small></span><b aria-hidden="true">→</b></a>
+                {{/if}}
+                {{#if isStaff}}
+                  <a href="/complaints"><span class="profile-link-icon">▤</span><span><strong>Assigned complaints</strong><small>Your active ticket queue</small></span><b aria-hidden="true">→</b></a>
+                  <a href="/complaints?history=1"><span class="profile-link-icon">◷</span><span><strong>Handling history</strong><small>Resolved and closed cases</small></span><b aria-hidden="true">→</b></a>
+                  <a href="#security"><span class="profile-link-icon">⚙</span><span><strong>Account settings</strong><small>Password assistance</small></span><b aria-hidden="true">→</b></a>
+                {{/if}}
+                {{#if isManager}}
+                  <a href="/team"><span class="profile-link-icon">◉</span><span><strong>User management</strong><small>All accounts and access</small></span><b aria-hidden="true">→</b></a>
+                  <a href="/team#add-staff"><span class="profile-link-icon">＋</span><span><strong>Staff accounts</strong><small>Create and disable staff</small></span><b aria-hidden="true">→</b></a>
+                  <a href="#audit"><span class="profile-link-icon">▥</span><span><strong>System activity</strong><small>Recent audit trail</small></span><b aria-hidden="true">→</b></a>
+                {{/if}}
+              </nav>
+            </section>
+          </aside>
+
+          <div class="profile-main">
+            <div class="stat-grid profile-stat-grid">
+              {{#if isCustomer}}
+                <article class="stat-card"><span class="stat-icon icon-lilac" aria-hidden="true">▤</span><div><p>Total complaints</p><strong>{{stats.total}}</strong><small>All submitted tickets</small></div></article>
+                <article class="stat-card"><span class="stat-icon icon-amber" aria-hidden="true">◷</span><div><p>Active</p><strong>{{stats.active}}</strong><small>Still being handled</small></div></article>
+                <article class="stat-card"><span class="stat-icon icon-green" aria-hidden="true">✓</span><div><p>Resolved</p><strong>{{stats.resolved}}</strong><small>Completed tickets</small></div></article>
+              {{/if}}
+              {{#if isStaff}}
+                <article class="stat-card"><span class="stat-icon icon-amber" aria-hidden="true">▤</span><div><p>Assigned to me</p><strong>{{stats.openAssigned}}</strong><small>Active assignments</small></div></article>
+                <article class="stat-card"><span class="stat-icon icon-green" aria-hidden="true">✓</span><div><p>Resolved</p><strong>{{stats.resolvedHandled}}</strong><small>Completed cases</small></div></article>
+                <article class="stat-card"><span class="stat-icon icon-lilac" aria-hidden="true">◷</span><div><p>Total handled</p><strong>{{stats.totalHandled}}</strong><small>All-time assignments</small></div></article>
+              {{/if}}
+              {{#if isManager}}
+                <article class="stat-card"><span class="stat-icon icon-lilac" aria-hidden="true">◉</span><div><p>Total users</p><strong>{{stats.userCount}}</strong><small>All registered accounts</small></div></article>
+                <article class="stat-card"><span class="stat-icon icon-amber" aria-hidden="true">▤</span><div><p>Staff accounts</p><strong>{{stats.staffCount}}</strong><small>All staff members</small></div></article>
+                <article class="stat-card"><span class="stat-icon icon-green" aria-hidden="true">✓</span><div><p>Active staff</p><strong>{{stats.activeStaff}}</strong><small>Currently enabled</small></div></article>
+              {{/if}}
+            </div>
+
+            <section class="panel profile-panel">
+              <div class="panel-heading">
+                <div><h2>Personal information</h2><p class="muted">The details shown on your account.</p></div>
+                <button type="button" class="button button-secondary" id="profile-edit-btn">Edit profile</button>
+              </div>
+              <form method="POST" action="/profile" class="profile-form" id="profile-form">
+                <input type="hidden" name="_csrf" value="{{csrfToken}}">
+                <div class="profile-field-grid">
+                  <label for="name">Full name<input id="name" name="name" type="text" value="{{profileUser.name}}" minlength="2" maxlength="120" data-profile-input disabled required></label>
+                  <label for="username">Username<input id="username" name="username" type="text" value="{{profileUser.username}}" minlength="3" maxlength="40" pattern="[A-Za-z0-9._\-]+" data-profile-input disabled required></label>
+                  <label for="phone">Contact number<input id="phone" name="phone" type="tel" value="{{profileUser.phone}}" maxlength="30" placeholder="Add a contact number" data-profile-input disabled></label>
+
+                  {{#if isCustomer}}
+                    <label class="profile-field-wide" for="deliveryAddress">Complete delivery address<textarea id="deliveryAddress" name="deliveryAddress" maxlength="500" rows="3" placeholder="House or unit, street, barangay, city, province" data-profile-input disabled>{{profileUser.deliveryAddress}}</textarea></label>
+                  {{/if}}
+
+                  {{#if isStaff}}
+                    <label for="employeeId">Employee ID<input id="employeeId" type="text" value="{{profileUser.employeeId}}" readonly></label>
+                    <label for="department">Department<input id="department" type="text" value="{{profileUser.department}}" readonly></label>
+                    <label for="position">Position<input id="position" type="text" value="{{profileUser.position}}" readonly></label>
+                    <p class="form-hint profile-field-wide">Employee ID, department, and position are maintained by your manager.</p>
+                  {{/if}}
+
+                  {{#if isManager}}
+                    <label for="employeeId">Employee ID<input id="employeeId" name="employeeId" type="text" value="{{profileUser.employeeId}}" maxlength="40" placeholder="Optional" data-profile-input disabled></label>
+                    <label for="department">Department<input id="department" name="department" type="text" value="{{profileUser.department}}" maxlength="80" placeholder="Optional" data-profile-input disabled></label>
+                    <label for="position">Position<input id="position" name="position" type="text" value="{{profileUser.position}}" maxlength="80" placeholder="Optional" data-profile-input disabled></label>
+                  {{/if}}
+                </div>
+                <div class="form-actions profile-form-actions">
+                  <button type="button" class="button button-secondary" id="profile-cancel-btn" hidden>Cancel</button>
+                  <button type="submit" class="button button-primary" id="profile-save-btn" hidden>Save changes</button>
+                </div>
+              </form>
+            </section>
+
+            <section class="panel profile-panel">
+              <div class="panel-heading"><div><h2>Account information</h2><p class="muted">Identity and access details are managed by the system.</p></div></div>
+              <div class="profile-facts">
+                <div class="profile-fact"><small>{{#if isStaff}}Work email{{else}}Registered email{{/if}}</small><strong>{{profileUser.email}}</strong></div>
+                <div class="profile-fact"><small>Username</small><strong>{{profileUser.username}}</strong></div>
+                <div class="profile-fact"><small>Role</small><strong>{{roleName}}</strong></div>
+                <div class="profile-fact"><small>Access level</small><strong>{{#if isManager}}Full administrator{{else}}{{#if isStaff}}Standard staff{{else}}Customer{{/if}}{{/if}}</strong></div>
+                <div class="profile-fact"><small>Account created</small><strong>{{formatDate profileUser.createdAt}}</strong></div>
+                <div class="profile-fact"><small>Account status</small><strong class="{{#if profileUser.isActive}}fact-active{{else}}fact-inactive{{/if}}">{{#if profileUser.isActive}}Active{{else}}Disabled{{/if}}</strong></div>
+                {{#if isManager}}<div class="profile-fact"><small>Employee ID</small><strong>{{#if profileUser.employeeId}}{{profileUser.employeeId}}{{else}}Not set{{/if}}</strong></div>{{/if}}
+              </div>
+              <p class="profile-note">Role, access level, email, and account status cannot be changed from your profile.</p>
+            </section>
+
+            <section class="panel profile-panel" id="security">
+              <div class="panel-heading"><div><h2>Security settings</h2><p class="muted">{{#if isStaff}}Password changes are handled by your manager.{{else}}Choose a strong password you do not use elsewhere.{{/if}}</p></div></div>
+              {{#if isStaff}}
+                <div class="profile-security-note">
+                  <span class="focus-icon" aria-hidden="true">⚙</span>
+                  <div><strong>Need a password change?</strong><p class="muted">For password assistance, please coordinate with the Manager. Staff accounts cannot change their password from this page.</p><a href="/dashboard" class="text-link">Return to dashboard →</a></div>
+                </div>
+              {{else}}
+                <form method="POST" action="/profile/password" class="profile-form">
+                  <input type="hidden" name="_csrf" value="{{csrfToken}}">
+                  <div class="profile-field-grid">
+                    <label class="profile-field-wide" for="currentPassword">Current password<input id="currentPassword" name="currentPassword" type="password" autocomplete="current-password" required></label>
+                    <label for="password">New password<input id="password" name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>
+                    <label for="confirmPassword">Confirm new password<input id="confirmPassword" name="confirmPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>
+                  </div>
+                  <p class="form-hint">Use at least 8 characters and no more than 72 UTF-8 bytes.</p>
+                  <div class="form-actions"><button type="submit" class="button button-primary">Update password</button></div>
+                </form>
+              {{/if}}
+            </section>
+
+            {{#if isCustomer}}
+              <section class="panel list-panel profile-panel">
+                <div class="panel-heading"><div><h2>Recent complaints</h2><p class="muted">Your latest support activity.</p></div><a class="text-link" href="/complaints?history=1">View history →</a></div>
+                {{#if stats.recentComplaints.length}}
+                  <div class="profile-list">
+                    {{#each stats.recentComplaints}}
+                      <a class="profile-list-item" href="/complaints/{{this.id}}">
+                        <span class="profile-list-main"><strong>{{this.subject}}</strong><small>{{this.ticketNo}} · {{this.Category.name}} · {{formatDate this.createdAt}}</small></span>
+                        <span class="status-pill status-{{slug this.status}}">{{this.status}}</span>
+                      </a>
+                    {{/each}}
+                  </div>
+                {{else}}
+                  <div class="empty-state"><h3>No complaints yet</h3><p>Your submitted concerns will appear here.</p><a href="/complaints/new" class="button button-primary">File a complaint</a></div>
+                {{/if}}
+              </section>
+            {{/if}}
+
+            {{#if isStaff}}
+              <section class="panel list-panel profile-panel">
+                <div class="panel-heading"><div><h2>Complaint handling history</h2><p class="muted">Cases recently assigned to you.</p></div><a class="text-link" href="/complaints?history=1">View all →</a></div>
+                {{#if stats.recentHandled.length}}
+                  <div class="profile-list">
+                    {{#each stats.recentHandled}}
+                      <a class="profile-list-item" href="/complaints/{{this.id}}">
+                        <span class="profile-list-main"><strong>{{this.subject}}</strong><small>{{this.ticketNo}} · {{this.customer.name}} · {{formatDate this.createdAt}}</small></span>
+                        <span class="status-pill status-{{slug this.status}}">{{this.status}}</span>
+                      </a>
+                    {{/each}}
+                  </div>
+                {{else}}
+                  <div class="empty-state"><h3>No assigned cases yet</h3><p>Tickets assigned to you will appear here.</p></div>
+                {{/if}}
+              </section>
+            {{/if}}
+
+            {{#if isManager}}
+              <section class="panel list-panel profile-panel" id="audit">
+                <div class="panel-heading"><div><h2>System activity and audit log</h2><p class="muted">Recent status changes across all complaints.</p></div><a class="text-link" href="/reports">Open reports →</a></div>
+                {{#if stats.recentAudit.length}}
+                  <div class="profile-list">
+                    {{#each stats.recentAudit}}
+                      <div class="profile-list-item activity-row">
+                        <span class="activity-dot" aria-hidden="true"></span>
+                        <span class="profile-list-main"><strong>{{this.actor.name}} updated <a class="ticket-link" href="/complaints/{{this.complaintId}}">{{this.Complaint.ticketNo}}</a></strong><small>{{this.fromStatus}} → {{this.toStatus}}{{#if this.note}} · {{this.note}}{{/if}} · {{formatDate this.createdAt}}</small></span>
+                        <span class="role-pill">{{this.actor.role}}</span>
+                      </div>
+                    {{/each}}
+                  </div>
+                {{else}}
+                  <div class="empty-state"><h3>No recent activity</h3><p>Status changes will be recorded here.</p></div>
+                {{/if}}
+              </section>
+            {{/if}}
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+  (function () {
+    var form = document.getElementById("profile-form");
+    var editBtn = document.getElementById("profile-edit-btn");
+    var cancelBtn = document.getElementById("profile-cancel-btn");
+    var saveBtn = document.getElementById("profile-save-btn");
+    if (!form || !editBtn) return;
+    var inputs = form.querySelectorAll("[data-profile-input]");
+
+    function setEditing(on) {
+      inputs.forEach(function (input) { input.disabled = !on; });
+      editBtn.hidden = on;
+      cancelBtn.hidden = !on;
+      saveBtn.hidden = !on;
+      if (on) inputs[0] && inputs[0].focus({ preventScroll: true });
+    }
+
+    editBtn.addEventListener("click", function () { setEditing(true); });
+    cancelBtn.addEventListener("click", function () {
+      form.reset();
+      setEditing(false);
+    });
+  })();
+  </script>
+{{> footer}}

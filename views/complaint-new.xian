@@ -1,0 +1,40 @@
+{{> head}}
+<body class="app-page">
+  <div class="app-shell">
+    {{> app-sidebar}}
+    <main class="main-area">
+      {{> app-header}}
+      <section class="page-content narrow-content">
+        <a href="/complaints" class="back-link">← Back to complaints</a>
+        <div class="page-title-row"><div><span class="eyebrow">CUSTOMER CARE</span><h1>Tell us what happened</h1><p class="muted">Share the details and our team will review your concern.</p></div></div>
+        <div class="form-layout">
+          <form method="POST" action="/complaints" enctype="multipart/form-data" class="panel form-panel form-stack">
+            <input type="hidden" name="_csrf" value="{{csrfToken}}">
+            <div class="form-section-title"><span class="step-number">1</span><div><h2>Complaint details</h2><p class="muted">Fields marked with * are required.</p></div></div>
+            <label for="subject">What is your complaint about? *</label>
+            <input id="subject" type="text" name="subject" maxlength="180" minlength="5" placeholder="A short summary of the issue" required>
+            <label for="categoryId">Choose a category *</label>
+            <select id="categoryId" name="categoryId" required>
+              <option value="">Select a category</option>
+              {{#each categories}}<option value="{{this.id}}">{{this.name}} · {{this.slaHours}} hour response target</option>{{/each}}
+            </select>
+            <label for="priority">How urgent is it?</label>
+            <select id="priority" name="priority"><option>Low</option><option selected>Medium</option><option>High</option><option>Urgent</option></select>
+            <label for="description">Describe what happened *</label>
+            <textarea id="description" name="description" rows="7" minlength="20" maxlength="10000" placeholder="Include when and where it happened and anything else that will help us investigate." required></textarea>
+            <label>Add evidence <span class="label-hint">Optional · JPG, PNG · up to 5 MB each</span></label>
+            <div class="evidence-actions">
+              <input class="evidence-input" id="camera-evidence" type="file" name="evidence" accept="image/*" capture="environment" aria-label="Take a photo">
+              <label class="button button-secondary evidence-button" for="camera-evidence"><svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v11H3V8a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" stroke="currentColor" stroke-width="1.7"/></svg> Take a photo</label>
+
+            </div>
+            <div class="selected-files" aria-live="polite"></div>
+            <div class="form-hint">Please do not include passwords or sensitive payment information. You can attach up to five files.</div>
+            <div class="form-actions"><a class="button button-secondary" href="/complaints">Cancel</a><button type="submit" class="button button-primary">Submit complaint <svg class="button-icon" aria-hidden="true" viewBox="0 0 20 20" fill="none"><path d="M4 10h12m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+          </form>
+          <aside class="panel form-aside"><span class="focus-icon">✳</span><h3>What happens next?</h3><ol class="step-list"><li><b>1</b><span><strong>We log your case</strong><small>You’ll get a unique ticket number.</small></span></li><li><b>2</b><span><strong>Our manager reviews it</strong><small>We route it to the right team member.</small></span></li><li><b>3</b><span><strong>We keep you updated</strong><small>Follow status and replies in your account.</small></span></li></ol></aside>
+        </div>
+      </section>
+    </main>
+  </div>
+{{> footer}}

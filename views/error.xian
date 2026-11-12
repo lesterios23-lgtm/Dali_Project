@@ -1,0 +1,8 @@
+{{> head}}
+<body class="auth-page error-page">
+  <main class="error-card panel">
+    <a class="brand-lockup error-brand" href="/dashboard"><img src="/dali-logo.png" alt="DALI logo"><span><strong>DALI</strong><small>Resolve</small></span></a>
+    <span class="eyebrow">DALIRESOLVE</span><h1>{{title}}</h1><p class="muted">{{message}}</p>
+    <a href="/dashboard" class="button button-primary">Back to dashboard</a>
+  </main>
+{{> footer}}

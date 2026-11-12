@@ -1,0 +1,26 @@
+<header class="topbar">
+  <button class="icon-button sidebar-toggle" type="button" id="sidebar-toggle" aria-label="Open navigation menu" aria-controls="app-sidebar" aria-expanded="false">
+    <svg class="header-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+  </button>
+  <a class="header-brand" href="/dashboard" aria-label="DALIResolve dashboard"><img src="/dali-logo.png" alt=""><span><strong>DALI</strong><small>Resolve</small></span></a>
+  <div class="breadcrumb"><span>DALIResolve</span><b>/</b><strong>{{title}}</strong></div>
+  <div class="topbar-actions">
+    <a href="/notifications" class="icon-button notification-button" aria-label="Notifications"><svg class="header-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+    <span class="topbar-divider"></span>
+    <span class="topbar-user">{{currentUser.name}}</span>
+    {{#if avatarUrl}}<a href="/profile" class="avatar avatar-small avatar-link"><img src="{{avatarUrl}}" alt="{{currentUser.name}}"></a>{{else}}<a href="/profile" class="avatar avatar-small avatar-link" aria-label="My profile">{{initials currentUser.name}}</a>{{/if}}
+    <button class="icon-button" type="button" id="logout-open-btn" aria-label="Sign out" title="Sign out" aria-haspopup="dialog"><svg class="header-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M10 17l5-5-5-5M15 12H3m9-8h7a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </div>
+</header>
+<div class="modal-backdrop" id="logout-modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="logout-modal-title" aria-describedby="logout-modal-desc">
+    <span class="modal-icon" aria-hidden="true">↗</span>
+    <h2 id="logout-modal-title">Sign out?</h2>
+    <p id="logout-modal-desc" class="muted">You will be signed out of DALIResolve on this device. You can sign back in at any time.</p>
+    <form method="POST" action="/logout" class="modal-actions">
+      <input type="hidden" name="_csrf" value="{{csrfToken}}">
+      <button type="button" class="button button-secondary" id="logout-cancel-btn">Stay signed in</button>
+      <button type="submit" class="button button-primary" id="logout-confirm-btn">Yes, sign out</button>
+    </form>
+  </div>
+</div>

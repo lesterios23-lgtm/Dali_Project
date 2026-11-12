@@ -1,0 +1,42 @@
+{{> head}}
+<body class="auth-page">
+  <main class="auth-layout">
+    <section class="auth-brand-panel">
+      <a class="brand-lockup" href="/login"><img src="/dali-logo.png" alt="DALI logo"><span><strong>DALI</strong><small>Resolve</small></span></a>
+      <div class="auth-intro">
+        <span class="eyebrow">ACCOUNT SUPPORT</span>
+        <h1>One quick check,<br><em>then you’re in.</em></h1>
+        <p>We sent a 6-digit code to the Gmail address on your account. Enter it here to prove this is really you.</p>
+      </div>
+      <div class="auth-brand-foot"><span class="brand-dot"></span> DALIResolve · Customer Care</div>
+    </section>
+    <section class="auth-form-panel"><div class="auth-card">
+      <div class="mobile-brand"><img src="/dali-logo.png" alt="DALI logo"><span>DALI<strong>Resolve</strong></span></div>
+      {{#if invalid}}
+        <span class="eyebrow">CODE UNAVAILABLE</span>
+        <h2>This code can’t be used</h2>
+        <p class="muted">{{invalidReason}}</p>
+        <a href="/forgot-password" class="button button-primary button-wide">Request a new code <span aria-hidden="true">→</span></a>
+        <p class="auth-switch">Or go back to <a href="/login">sign in</a></p>
+      {{else}}
+        <span class="eyebrow">VERIFY YOUR EMAIL</span>
+        <h2>Enter your code</h2>
+        <p class="muted">Sent to {{email}}. It expires in {{expiresMinutes}} minutes.</p>
+        {{#if sent}}<div class="alert alert-success" role="status">A 6-digit verification code was sent to your Gmail. Check your inbox (and Spam), then enter it below.</div>{{/if}}
+        {{#if error}}<div class="alert alert-error" role="alert">{{error}}</div>{{/if}}
+        {{#if warning}}<div class="alert alert-warning" role="alert">{{warning}}</div>{{/if}}
+        <form method="POST" action="/verify-code" class="form-stack">
+          <input type="hidden" name="_csrf" value="{{csrfToken}}">
+          <label for="code">6-digit verification code</label>
+          <input id="code" type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" autocomplete="one-time-code" required>
+          <button type="submit" class="button button-primary button-wide">Verify code <span aria-hidden="true">→</span></button>
+        </form>
+        <form method="POST" action="/verify-code/resend" class="form-stack">
+          <input type="hidden" name="_csrf" value="{{csrfToken}}">
+          <button type="submit" class="button button-secondary button-wide">Send a new code</button>
+        </form>
+        <p class="auth-security"><span aria-hidden="true">▣</span> {{attemptsLeft}} of {{maxAttempts}} attempts left. Never share this code with anyone.</p>
+      {{/if}}
+    </div></section>
+  </main>
+{{> footer}}

@@ -1,0 +1,15 @@
+{{> head}}
+<body class="app-page">
+  <div class="app-shell">
+    {{> app-sidebar}}
+    <main class="main-area">
+      {{> app-header}}
+      <section class="page-content">
+        <div class="page-title-row"><div><span class="eyebrow">YOUR UPDATES</span><h1>Notifications</h1><p class="muted">Important updates about the complaints you follow.</p></div></div>
+        <section class="panel list-panel">
+          {{#if notifications.length}}<div class="notification-list">{{#each notifications}}<article class="notification-item"><span class="notification-mark">♧</span><div><p>{{this.message}}</p>{{#if this.Complaint}}<a href="/complaints/{{this.complaintId}}">{{this.Complaint.ticketNo}} · {{this.Complaint.subject}}</a>{{/if}}<small>{{formatDate this.createdAt}}</small></div><span class="notification-read">{{#if this.readAt}}Read{{else}}New{{/if}}</span></article>{{/each}}</div>{{else}}<div class="empty-state"><span class="empty-icon">♧</span><h3>You’re all caught up</h3><p>When there’s news on a complaint, you’ll find it here.</p></div>{{/if}}
+        </section>
+      </section>
+    </main>
+  </div>
+{{> footer}}

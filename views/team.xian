@@ -1,0 +1,29 @@
+{{> head}}
+<body class="app-page">
+  <div class="app-shell">
+    {{> app-sidebar}}
+    <main class="main-area">
+      {{> app-header}}
+      <section class="page-content">
+        <div class="page-title-row"><div><span class="eyebrow">MANAGER WORKSPACE</span><h1>Team</h1><p class="muted">Manage the staff members who investigate customer complaints.</p></div></div>
+        {{#if created}}<div class="alert alert-success">Staff account created.</div>{{/if}}
+        {{#if updated}}<div class="alert alert-success">Account status updated.</div>{{/if}}
+        <div class="team-grid">
+          <section class="panel list-panel"><div class="panel-heading"><div><h2>Team members</h2><p class="muted">Managers and staff with system access.</p></div></div>
+            {{#if users.length}}<div class="team-list">{{#each users}}<article class="team-member"><span class="avatar">{{initials this.name}}</span><div class="team-copy"><strong>{{this.name}}</strong><small>{{this.email}}</small></div><span class="role-pill">{{this.role}}</span><span class="member-state {{#if this.isActive}}member-active{{else}}member-inactive{{/if}}">{{#if this.isActive}}Active{{else}}Disabled{{/if}}</span>{{#unless (eq this.role "manager")}}<form method="POST" action="/team/{{this.id}}/status"><input type="hidden" name="_csrf" value="{{../csrfToken}}"><button type="submit" class="button button-secondary account-action">{{#if this.isActive}}Disable{{else}}Enable{{/if}}</button></form>{{/unless}}</article>{{/each}}</div>{{else}}<div class="empty-state"><h3>No team accounts yet</h3><p>Create your first staff account using the form.</p></div>{{/if}}
+          </section>
+          <section class="panel form-panel" id="add-staff"><div class="panel-heading"><div><h2>Add staff member</h2><p class="muted">Staff accounts can only be created by managers.</p></div></div>
+            <form method="POST" action="/team" class="form-stack">
+              <input type="hidden" name="_csrf" value="{{csrfToken}}">
+              <label for="name">Full name</label><input id="name" name="name" type="text" maxlength="120" required>
+              <label for="email">Email address</label><input id="email" name="email" type="email" maxlength="254" required>
+              <label for="password">Temporary password <span class="label-hint">8–72 UTF-8 bytes</span></label><input id="password" name="password" type="password" minlength="8" maxlength="72" required>
+              <p class="form-hint">Share temporary credentials securely. Staff can update their profile, but password changes are handled by the manager.</p>
+              <button type="submit" class="button button-primary button-wide">Create staff account</button>
+            </form>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+{{> footer}}

@@ -1,0 +1,62 @@
+{{> head}}
+<body class="app-page">
+  <div class="app-shell">
+    {{> app-sidebar}}
+    <main class="main-area">
+      {{> app-header}}
+      <section class="page-content">
+        <div class="page-title-row"><div><span class="eyebrow">MANAGER WORKSPACE</span><h1>Complaint categories</h1><p class="muted">Set the service target used to calculate each new ticket’s SLA.</p></div></div>
+        {{#if created}}<div class="alert alert-success">Category created.</div>{{/if}}
+        {{#if updated}}<div class="alert alert-success">Category updated.</div>{{/if}}
+        <section class="panel list-panel categories-panel">
+          <div class="panel-heading categories-panel-heading"><div><h2>Active and inactive categories</h2><p class="muted">Changing a target affects new complaints only. Select a category row to edit it.</p></div><button class="button button-primary" type="button" id="category-create-open">＋ Add category</button></div>
+          <div class="category-table-wrap">
+            <table class="category-table">
+              <thead><tr><th>Category</th><th>Description</th><th>Service target</th><th>Status</th><th><span class="visually-hidden">Action</span></th></tr></thead>
+              <tbody>
+                {{#each categories}}
+                <tr class="category-table-row" tabindex="0" role="button" aria-label="Edit {{this.name}}" data-category-edit="category-edit-{{this.id}}">
+                  <td><button class="category-name-button" type="button" data-category-edit="category-edit-{{this.id}}">{{this.name}}</button></td>
+                  <td>{{#if this.description}}{{this.description}}{{else}}<span class="muted">No description</span>{{/if}}</td>
+                  <td>{{this.slaHours}} hours</td>
+                  <td><span class="status-pill {{#if this.isActive}}status-resolved{{else}}status-rejected{{/if}}">{{#if this.isActive}}Active{{else}}Inactive{{/if}}</span></td>
+                  <td><button class="button button-secondary category-edit-button" type="button" data-category-edit="category-edit-{{this.id}}">Edit</button></td>
+                </tr>
+                {{/each}}
+                {{#unless categories.length}}<tr><td colspan="5"><div class="empty-state"><h3>No categories yet</h3><p>Create a category to make it available for new complaints.</p></div></td></tr>{{/unless}}
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <div class="modal-backdrop category-modal-backdrop" id="category-create-modal" hidden>
+          <section class="category-modal-card" role="dialog" aria-modal="true" aria-labelledby="category-create-title">
+            <div class="category-modal-heading"><div><span class="eyebrow">NEW OPTION</span><h2 id="category-create-title">Add category</h2><p class="muted">New options are available to customers immediately.</p></div><button class="icon-button category-modal-close" type="button" data-category-close aria-label="Close add category form">×</button></div>
+            <form method="POST" action="/categories" class="form-stack">
+              <input type="hidden" name="_csrf" value="{{csrfToken}}">
+              <label for="category-create-name">Category name</label><input id="category-create-name" name="name" type="text" minlength="2" maxlength="100" required>
+              <label for="category-create-description">Description</label><textarea id="category-create-description" name="description" rows="3" maxlength="1000"></textarea>
+              <label for="category-create-sla">Service target in hours</label><input id="category-create-sla" name="slaHours" type="number" min="1" max="720" value="24" required>
+              <label class="checkbox-label"><input name="isActive" type="checkbox" checked> Active for new complaints</label>
+              <div class="category-modal-actions"><button class="button button-secondary" type="button" data-category-close>Cancel</button><button type="submit" class="button button-primary">Create category</button></div>
+            </form>
+          </section>
+        </div>
+        {{#each categories}}
+        <div class="modal-backdrop category-modal-backdrop" id="category-edit-{{this.id}}" hidden>
+          <section class="category-modal-card" role="dialog" aria-modal="true" aria-labelledby="category-edit-title-{{this.id}}">
+            <div class="category-modal-heading"><div><span class="eyebrow">CATEGORY SETTINGS</span><h2 id="category-edit-title-{{this.id}}">Edit category</h2><p class="muted">Updates affect new complaints only.</p></div><button class="icon-button category-modal-close" type="button" data-category-close aria-label="Close edit category form">×</button></div>
+            <form method="POST" action="/categories/{{this.id}}" class="form-stack">
+              <input type="hidden" name="_csrf" value="{{../csrfToken}}">
+              <label for="category-name-{{this.id}}">Category name</label><input id="category-name-{{this.id}}" name="name" type="text" minlength="2" maxlength="100" value="{{this.name}}" required>
+              <label for="category-description-{{this.id}}">Description</label><textarea id="category-description-{{this.id}}" name="description" rows="3" maxlength="1000">{{this.description}}</textarea>
+              <label for="category-sla-{{this.id}}">Service target in hours</label><input id="category-sla-{{this.id}}" name="slaHours" type="number" min="1" max="720" value="{{this.slaHours}}" required>
+              <label class="checkbox-label"><input name="isActive" type="checkbox" {{#if this.isActive}}checked{{/if}}> Active for new complaints</label>
+              <div class="category-modal-actions"><button class="button button-secondary" type="button" data-category-close>Cancel</button><button type="submit" class="button button-primary">Save changes</button></div>
+            </form>
+          </section>
+        </div>
+        {{/each}}
+      </section>
+    </main>
+  </div>
+{{> footer}}

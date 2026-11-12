@@ -1,0 +1,35 @@
+{{> head}}
+<body class="app-page">
+  <div class="app-shell">
+    {{> app-sidebar}}
+    <main class="main-area">
+      {{> app-header}}
+      <section class="page-content">
+        <div class="page-title-row"><div><span class="eyebrow">{{#if history}}HISTORY{{else}}CASE MANAGEMENT{{/if}}</span><h1>{{#if history}}Complaint history{{else}}Complaints{{/if}}</h1><p class="muted">{{#if history}}Closed, resolved, and rejected concerns from your workspace.{{else}}Keep every customer concern moving toward a resolution.{{/if}}</p></div>{{#if isCustomer}}<a href="/complaints/new" class="button button-primary">＋ New complaint</a>{{/if}}</div>
+        {{#if success}}<div class="alert alert-success">{{success}}</div>{{/if}}
+        <section class="panel list-panel">
+          <div class="panel-heading"><div><h2>{{#if history}}Completed tickets{{else}}All tickets{{/if}}</h2><p class="muted">{{complaints.length}} complaint(s) in your workspace</p></div>{{#if history}}<a class="text-link" href="/complaints">View active complaints →</a>{{else}}<a class="text-link" href="/complaints?history=1">View history →</a>{{/if}}</div>
+          {{#if complaints.length}}
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Ticket</th><th>Complaint</th>{{#if isManager}}<th>Customer</th>{{/if}}<th>Status</th><th>Priority</th><th>Due</th></tr></thead>
+              <tbody>{{#each complaints}}
+                <tr>
+                  <td><a class="ticket-link" href="/complaints/{{this.id}}">{{this.ticketNo}}</a></td>
+                  <td><a class="table-primary subject-link" href="/complaints/{{this.id}}">{{this.subject}}</a><small class="table-secondary">{{this.Category.name}}</small></td>
+                  {{#if ../isManager}}<td>{{this.customer.name}}</td>{{/if}}
+                  <td><span class="status-pill status-{{slug this.status}}">{{this.status}}</span></td>
+                  <td><span class="priority-text priority-{{lowercase this.priority}}">{{this.priority}}</span></td>
+                  <td class="table-date">{{formatDate this.slaDueAt}}</td>
+                </tr>
+              {{/each}}</tbody>
+            </table>
+          </div>
+          {{else}}
+          <div class="empty-state"><span class="empty-icon">▤</span><h3>No matching complaints</h3><p>When a complaint is submitted or assigned to you, it will show up here.</p>{{#if isCustomer}}<a href="/complaints/new" class="button button-primary">File a complaint</a>{{/if}}</div>
+          {{/if}}
+        </section>
+      </section>
+    </main>
+  </div>
+{{> footer}}

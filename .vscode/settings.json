@@ -1,0 +1,9 @@
+{
+  "editor.inlineSuggest.enabled": false,
+  "files.associations": {
+    "*.xian": "html"
+  },
+  "emmet.includeLanguages": {
+    "xian": "html"
+  }
+}

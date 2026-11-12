@@ -1,0 +1,121 @@
+<script>
+(function () {
+  var modal = document.getElementById("logout-modal");
+  var openBtn = document.getElementById("logout-open-btn");
+  var cancelBtn = document.getElementById("logout-cancel-btn");
+  var shell = document.querySelector(".app-shell");
+  var sidebarToggle = document.getElementById("sidebar-toggle");
+  var sidebar = document.getElementById("app-sidebar");
+  var sidebarBackdrop = document.getElementById("sidebar-backdrop");
+  var lastFocus = null;
+  var categoryLastFocus = null;
+  var createCategoryModal = document.getElementById("category-create-modal");
+  function openCategoryModal(modal, trigger) {
+    if (!modal) return;
+    categoryLastFocus = trigger || document.activeElement;
+    modal.hidden = false;
+    document.body.classList.add("modal-open");
+    var firstInput = modal.querySelector("input:not([type=hidden]), textarea, select");
+    if (firstInput) firstInput.focus({ preventScroll: true });
+  }
+  function closeCategoryModal(modal) {
+    if (!modal || modal.hidden) return;
+    modal.hidden = true;
+    if (!document.querySelector(".category-modal-backdrop:not([hidden])") && (!document.getElementById("logout-modal") || document.getElementById("logout-modal").hidden)) {
+      document.body.classList.remove("modal-open");
+    }
+    if (categoryLastFocus && categoryLastFocus.focus) categoryLastFocus.focus();
+  }
+  var createCategoryButton = document.getElementById("category-create-open");
+  if (createCategoryButton && createCategoryModal) {
+    createCategoryButton.addEventListener("click", function () { openCategoryModal(createCategoryModal, createCategoryButton); });
+  }
+  document.querySelectorAll("[data-category-edit]").forEach(function (trigger) {
+    trigger.addEventListener("click", function (event) {
+      if (trigger.tagName === "TR" && event.target.closest("button")) return;
+      event.stopPropagation();
+      openCategoryModal(document.getElementById(trigger.getAttribute("data-category-edit")), trigger);
+    });
+    if (trigger.tagName === "TR") {
+      trigger.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          openCategoryModal(document.getElementById(trigger.getAttribute("data-category-edit")), trigger);
+        }
+      });
+    }
+  });
+  document.querySelectorAll(".category-modal-backdrop").forEach(function (modal) {
+    modal.querySelectorAll("[data-category-close]").forEach(function (button) {
+      button.addEventListener("click", function () { closeCategoryModal(modal); });
+    });
+    modal.addEventListener("click", function (event) {
+      if (event.target === modal) closeCategoryModal(modal);
+    });
+  });
+  document.querySelectorAll(".evidence-actions").forEach(function (actions) {
+    var inputs = actions.querySelectorAll('input[type="file"]');
+    var output = actions.parentElement.querySelector(".selected-files");
+    if (!output || !inputs.length) return;
+    inputs.forEach(function (input) {
+      input.addEventListener("change", function () {
+        var names = [];
+        inputs.forEach(function (fileInput) {
+          Array.prototype.forEach.call(fileInput.files || [], function (file) {
+            names.push(file.name);
+          });
+        });
+        output.textContent = names.length ? "Selected: " + names.join(", ") : "";
+      });
+    });
+  });
+  function closeSidebar() {
+    if (!shell || !sidebarToggle) return;
+    shell.classList.remove("sidebar-open");
+    sidebarToggle.setAttribute("aria-expanded", "false");
+    sidebarToggle.setAttribute("aria-label", "Open navigation menu");
+  }
+  if (shell && sidebarToggle && sidebar) {
+    sidebarToggle.addEventListener("click", function () {
+      var isOpen = shell.classList.toggle("sidebar-open");
+      sidebarToggle.setAttribute("aria-expanded", String(isOpen));
+      sidebarToggle.setAttribute("aria-label", isOpen ? "Close navigation menu" : "Open navigation menu");
+      if (isOpen) sidebar.querySelector("a")?.focus();
+    });
+    if (sidebarBackdrop) sidebarBackdrop.addEventListener("click", closeSidebar);
+    sidebar.querySelectorAll("a").forEach(function (link) {
+      link.addEventListener("click", closeSidebar);
+    });
+  }
+  if (!modal || !openBtn) return;
+  function openModal() {
+    lastFocus = document.activeElement;
+    modal.hidden = false;
+    document.body.classList.add("modal-open");
+    if (cancelBtn) cancelBtn.focus();
+  }
+  function closeModal() {
+    modal.hidden = true;
+    document.body.classList.remove("modal-open");
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  openBtn.addEventListener("click", openModal);
+  if (cancelBtn) cancelBtn.addEventListener("click", closeModal);
+  modal.addEventListener("click", function (event) {
+    if (event.target === modal) closeModal();
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") {
+      var activeCategoryModal = document.querySelector(".category-modal-backdrop:not([hidden])");
+      if (activeCategoryModal) closeCategoryModal(activeCategoryModal);
+      else if (modal && !modal.hidden) closeModal();
+      else if (shell && shell.classList.contains("sidebar-open")) {
+        closeSidebar();
+        if (sidebarToggle) sidebarToggle.focus();
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>
