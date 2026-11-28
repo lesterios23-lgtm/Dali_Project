@@ -21,8 +21,12 @@ export const requireIntegrationAuth = (req, res, next) => {
   }
 
   const header = req.get("authorization") || "";
-  const [scheme, token] = header.split(" ");
-  if (!token || scheme.toLowerCase() !== "bearer" || !safeEqual(token, expected)) {
+  const [scheme, bearerToken] = header.split(" ");
+  const apiKeyHeader = req.get("x-api-key") || "";
+  const token = (scheme && scheme.toLowerCase() === "bearer" && bearerToken)
+    ? bearerToken
+    : apiKeyHeader;
+  if (!token || !safeEqual(token, expected)) {
     return deny(res, 401, "unauthenticated", "A valid DALI service credential is required.");
   }
 

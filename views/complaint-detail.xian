@@ -164,7 +164,7 @@
                         <div class="landing-field-grid">
                           <div>
                             <label for="referral-branch">Branch code</label>
-                            <input id="referral-branch" name="branchCode" maxlength="40" pattern="[A-Za-z0-9._-]+" placeholder="BR-001" required>
+                            <input id="referral-branch" name="branchCode" value="BR-001" maxlength="40" pattern="[A-Za-z0-9._-]+" placeholder="BR-001" required>
                           </div>
                           <div>
                             <label for="referral-sku">Product SKU</label>

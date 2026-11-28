@@ -26,10 +26,33 @@ export const integrationConfig = {
     return String(process.env.DALICHECK_BASE_URL || "").trim().replace(/\/+$/, "");
   },
   get outboundToken() {
-    return String(process.env.DALICHECK_API_TOKEN || "").trim();
+    return String(
+      process.env.DALICHECK_API_TOKEN ||
+      process.env.DALICHECK_API_KEY ||
+      process.env.RESOLVE_CHECK_API_KEY ||
+      ""
+    ).trim();
   },
   get inboundToken() {
-    return String(process.env.DALI_RESOLVE_API_TOKEN || "").trim();
+    return String(
+      process.env.DALI_RESOLVE_API_TOKEN ||
+      process.env.RESOLVE_CHECK_API_KEY ||
+      process.env.DALICHECK_API_KEY ||
+      ""
+    ).trim();
+  },
+  get stockBaseUrl() {
+    return String(
+      process.env.DALISTOCK_BASE_URL ||
+      process.env.STOCK_API_BASE_URL ||
+      ""
+    ).trim().replace(/\/+$/, "");
+  },
+  get stockToken() {
+    return String(process.env.STOCK_API_TOKEN || "").trim();
+  },
+  get stockBranchCode() {
+    return String(process.env.STOCK_BRANCH_CODE || "BR-001").trim();
   },
   get timeoutMs() {
     const timeout = Number(process.env.DALICHECK_TIMEOUT_MS);

@@ -18,6 +18,7 @@ const request = async (method, path, body, token) => {
       headers: {
         accept: "application/json",
         authorization: `Bearer ${token}`,
+        "x-api-key": token,
         ...(body ? { "content-type": "application/json" } : {})
       },
       body: body ? JSON.stringify(body) : undefined,
