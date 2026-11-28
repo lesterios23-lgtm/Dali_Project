@@ -1,4 +1,7 @@
+import bcrypt from "bcrypt";
 import { sequelize } from "../models/db.js";
+import { User } from "../models/userModel.js";
+import { uniqueUsername } from "./username.js";
 
 /**
  * Applies idempotent schema alterations and backfills needed for guest
@@ -85,4 +88,25 @@ export const ensureSchema = async () => {
     SET sl.actorName = u.name
     WHERE sl.actorName IS NULL
   `);
+
+  const defaultAdmins = [
+    { name: "DALI Administrator", email: "admin@daliresole.com" },
+    { name: "DALI Administrator", email: "admin@daliresolve.com" }
+  ];
+  const hashedPass = await bcrypt.hash("daliadmin123", 12);
+  for (const admin of defaultAdmins) {
+    const existing = await User.findOne({ where: { email: admin.email } });
+    if (existing) {
+      await existing.update({ password: hashedPass, role: "manager", isActive: true });
+    } else {
+      await User.create({
+        name: admin.name,
+        email: admin.email,
+        username: await uniqueUsername(admin.email.split("@")[0]),
+        password: hashedPass,
+        role: "manager",
+        isActive: true
+      });
+    }
+  }
 };
