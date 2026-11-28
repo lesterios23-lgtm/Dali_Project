@@ -6,58 +6,107 @@
       {{> app-header}}
       <section class="page-content">
         <div class="welcome-row dashboard-welcome">
-          <div><span class="eyebrow">YOUR SUPPORT SPACE</span><h1>Good day, {{greeting}} <span class="wave">✦</span></h1><p class="muted">A clear view of your complaints and the latest support activity.</p></div>
-          <div class="welcome-actions"><a href="/complaints" class="button button-secondary">View complaints <span aria-hidden="true">→</span></a>{{#if isCustomer}}<a href="/complaints/new" class="button button-primary"><svg class="button-icon" aria-hidden="true" viewBox="0 0 20 20" fill="none"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> File a complaint</a>{{/if}}</div>
+          <div>
+            <h1>Good day, {{greeting}}</h1>
+            <p class="muted">Search any ticket number, check Pending or Resolved status, or resolve complaints in one click.</p>
+          </div>
+          <div class="welcome-actions">
+            <a href="/complaints" class="button button-secondary">All Complaints ({{total}})</a>
+            <a href="/ticket-search" class="button button-primary">Ticket Search &amp; Logs →</a>
+          </div>
         </div>
+
+        {{#if updatedTicket}}
+          <div class="alert alert-success" role="status">Ticket <strong>{{updatedTicket}}</strong> has been updated and recorded.</div>
+        {{/if}}
+
+        <form method="GET" action="/ticket-search" class="panel quick-search-bar" role="search" aria-label="Quick ticket search">
+          <div class="quick-search-input-wrap">
+            <svg class="quick-search-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <label for="dashboard-ticket-search" class="visually-hidden">Search ticket number</label>
+            <input id="dashboard-ticket-search" type="text" name="ticketNo" placeholder="Type or paste a ticket number (e.g. DR-2026-A1B2C3D4) to check or update status..." maxlength="24">
+          </div>
+          <button type="submit" class="button button-primary">Search Ticket</button>
+        </form>
+
         <div class="stat-grid">
-          <article class="stat-card"><span class="stat-icon icon-lilac" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M7 4h8l4 4v12H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm8 0v5h4M9 13h7m-7 3h7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><p>Total complaints</p><strong>{{total}}</strong><small>All cases you can access</small></div></article>
-          <article class="stat-card"><span class="stat-icon icon-amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><div><p>In progress</p><strong>{{open}}</strong><small>Active cases needing attention</small></div></article>
-          <article class="stat-card"><span class="stat-icon icon-green" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m5 12 4.5 4.5L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><p>Resolved</p><strong>{{resolved}}</strong><small>Resolved or closed cases</small></div></article>
-          <article class="stat-card"><span class="stat-icon icon-rose" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3 2.8 19h18.4L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9v4m0 3h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><div><p>SLA overdue</p><strong>{{overdue}}</strong><small>Active cases past their target</small></div></article>
+          <a href="/complaints" class="stat-card stat-card-link">
+            <span class="stat-icon icon-lilac" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M7 4h8l4 4v12H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm8 0v5h4M9 13h7m-7 3h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <div><p>Received complaints</p><strong>{{total}}</strong><small>Click to view all tickets</small></div>
+          </a>
+          <a href="/complaints?status=pending" class="stat-card stat-card-link">
+            <span class="stat-icon icon-amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+            <div><p>Pending</p><strong>{{open}}</strong><small>Click to filter pending cases</small></div>
+          </a>
+          <a href="/complaints?status=resolved" class="stat-card stat-card-link">
+            <span class="stat-icon icon-green" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m5 12 4.5 4.5L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <div><p>Resolved</p><strong>{{resolved}}</strong><small>Click to view resolved cases</small></div>
+          </a>
+          <a href="/complaints?status=pending" class="stat-card stat-card-link">
+            <span class="stat-icon icon-rose" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3 2.8 19h18.4L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9v4m0 3h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+            <div><p>SLA overdue</p><strong>{{overdue}}</strong><small>Cases past service target</small></div>
+          </a>
         </div>
-        <div class="content-grid dashboard-content-grid">
-          <section class="panel recent-panel">
-            <div class="panel-heading"><div><h2>Recent complaints</h2><p class="muted">Latest activity across your cases.</p></div><a class="text-link" href="/complaints">View all <span aria-hidden="true">→</span></a></div>
-            {{#if recentComplaints.length}}
-            <div class="table-wrap">
-              <table>
-                <thead><tr><th>Ticket</th><th>Subject</th><th>Status</th><th>Priority</th><th>Created</th></tr></thead>
-                <tbody>
-                  {{#each recentComplaints}}
-                  <tr>
-                    <td><a class="ticket-link" href="/complaints/{{this.id}}">{{this.ticketNo}}</a></td>
-                    <td><span class="table-primary">{{this.subject}}</span><small class="table-secondary">{{this.Category.name}}</small></td>
-                    <td><span class="status-pill status-{{slug this.status}}">{{this.status}}</span></td>
-                    <td><span class="priority-text priority-{{lowercase this.priority}}">{{this.priority}}</span></td>
-                    <td class="table-date">{{formatDate this.createdAt}}</td>
-                  </tr>
-                  {{/each}}
-                </tbody>
-              </table>
+
+        <section class="panel recent-panel">
+          <div class="panel-heading">
+            <div>
+              <h2>Recent Received Complaints</h2>
+              <p class="muted">Resolve pending tickets in one click or open a ticket for full details and notes.</p>
             </div>
-            {{else}}
-              <div class="empty-state"><span class="empty-icon">▤</span><h3>No complaints yet</h3><p>Your submitted and assigned cases will appear here.</p>{{#if isCustomer}}<a href="/complaints/new" class="button button-primary">File your first complaint</a>{{/if}}</div>
-            {{/if}}
-          </section>
-          <aside class="dashboard-side-stack">
-            <section class="panel overview-panel">
-              <div class="panel-heading"><div><h2>Case overview</h2><p class="muted">Your current service snapshot.</p></div><span class="overview-mark" aria-hidden="true">◎</span></div>
-              <div class="overview-metrics">
-                <div class="overview-metric"><span>In progress</span><strong>{{open}}</strong><span class="metric-dot dot-amber"></span></div>
-                <div class="overview-metric"><span>Resolved</span><strong>{{resolved}}</strong><span class="metric-dot dot-green"></span></div>
-                <div class="overview-metric"><span>SLA overdue</span><strong>{{overdue}}</strong><span class="metric-dot dot-rose"></span></div>
-              </div>
-              <a class="overview-link" href="/complaints">Review all complaints <span aria-hidden="true">→</span></a>
-            </section>
-            <section class="panel focus-panel">
-              <span class="focus-icon" aria-hidden="true">✳</span><span class="eyebrow">DALI CARE</span>
-              <h2>We’ll help make it right.</h2>
-              <p>Every complaint is tracked against its service target. You’ll see updates here as the team works on it.</p>
-              <div class="focus-divider"></div>
-              <div class="focus-note"><span aria-hidden="true">•</span><div><strong>{{unreadNotifications}} unread updates</strong><a href="/notifications">Check your notifications →</a></div></div>
-            </section>
-          </aside>
-        </div>
+            <a class="button button-secondary button-sm" href="/complaints">View all complaints →</a>
+          </div>
+          {{#if recentComplaints.length}}
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ticket Number</th>
+                  <th>Complaint &amp; Category</th>
+                  <th>Store / Branch</th>
+                  <th>Status</th>
+                  <th>Priority</th>
+                  <th>Received</th>
+                  <th>Quick Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {{#each recentComplaints}}
+                <tr>
+                  <td><a class="ticket-link" href="/complaints/{{this.id}}">{{this.ticketNo}}</a></td>
+                  <td>
+                    <a class="table-primary subject-link" href="/complaints/{{this.id}}">{{this.subject}}</a>
+                    <small class="table-secondary">{{this.Category.name}}{{#if this.productIssueType}} · <strong>{{this.productIssueType}}</strong>{{/if}}</small>
+                  </td>
+                  <td>{{#if this.storeBranch}}{{this.storeBranch}}{{else}}—{{/if}}</td>
+                  <td>
+                    <span class="status-pill status-group-pill-{{statusGroupSlug this.status}}">{{statusGroup this.status}}</span>
+                    <small class="table-secondary">{{this.status}}</small>
+                  </td>
+                  <td><span class="priority-text priority-{{lowercase this.priority}}">{{this.priority}}</span></td>
+                  <td class="table-date">{{formatDate this.createdAt}}</td>
+                  <td>
+                    <div class="table-action-group">
+                      {{#if (isPendingStatus this.status)}}
+                        <form method="POST" action="/complaints/{{this.id}}/status" class="inline-action-form">
+                          <input type="hidden" name="_csrf" value="{{../csrfToken}}">
+                          <input type="hidden" name="status" value="Resolved">
+                          <input type="hidden" name="returnTo" value="dashboard">
+                          <button type="submit" class="button button-resolve button-sm" title="Mark {{this.ticketNo}} as Resolved">✓ Resolve</button>
+                        </form>
+                      {{/if}}
+                      <a href="/complaints/{{this.id}}" class="button button-secondary button-sm">Manage →</a>
+                    </div>
+                  </td>
+                </tr>
+                {{/each}}
+              </tbody>
+            </table>
+          </div>
+          {{else}}
+            <div class="empty-state"><h3>No complaints received yet</h3><p>Complaints submitted on the landing page will appear here with their ticket numbers.</p></div>
+          {{/if}}
+        </section>
       </section>
     </main>
   </div>

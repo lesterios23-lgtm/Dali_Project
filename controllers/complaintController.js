@@ -4,13 +4,20 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { Op } from "sequelize";
 import {
-  Assignment, Attachment, Category, Comment, Complaint, Feedback, Notification,
-  StatusLog, User, sequelize
+  Assignment, Attachment, Category, Comment, Complaint, ComplaintRef, ComplaintReferral,
+  Feedback, Notification, QualityFindingLink, StatusLog, User, sequelize
 } from "../models/daliModels.js";
 import { uniqueUsername } from "../utils/username.js";
+import { integrationConfig } from "../utils/integrationConfig.js";
+import { createReferral } from "../utils/daliCheckClient.js";
+import { hashPayload } from "../utils/integrationPayload.js";
+import { ensureComplaintRef } from "../utils/complaintRef.js";
+import {
+  ALL_STATUSES, PENDING_STATUSES, REJECTED_STATUSES, RESOLVED_STATUSES, statusCategoryFor
+} from "../utils/statusHelper.js";
 
-const activeStatuses = ["New", "Under Review", "Assigned", "Investigating", "Awaiting Customer"];
-const closedStatuses = ["Resolved", "Closed"];
+const activeStatuses = PENDING_STATUSES;
+const closedStatuses = RESOLVED_STATUSES;
 const allowedTransitions = {
   "Assigned": ["Investigating"],
   "Investigating": ["Awaiting Customer", "Resolved"],
@@ -18,70 +25,14 @@ const allowedTransitions = {
 };
 
 const ticketIncludes = [
-  { model: Category },
-  { model: User, as: "customer", attributes: ["id", "name", "email"] }
+  { model: Category }
 ];
 
 const makeNotification = async (userId, complaintId, message, transaction) =>
   Notification.create({ userId, complaintId, message, channel: "in-app" }, { transaction });
 
-const isValidEvidence = async (file) => {
-  const handle = await fs.open(file.path, "r");
-  try {
-    const header = Buffer.alloc(8);
-    const { bytesRead } = await handle.read(header, 0, header.length, 0);
-    const signature = header.subarray(0, bytesRead);
-    if (file.mimetype === "image/jpeg") return signature.length >= 3 && signature[0] === 0xff && signature[1] === 0xd8 && signature[2] === 0xff;
-    if (file.mimetype === "image/png") return signature.equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
-    if (file.mimetype === "application/pdf") return signature.subarray(0, 5).toString() === "%PDF-";
-    return false;
-  } finally {
-    await handle.close();
-  }
-};
-
-const removeUploadedFiles = async (files) => {
-  await Promise.all((files || []).map(async (file) => {
-    try {
-      await fs.unlink(file.path);
-    } catch (error) {
-      if (error.code !== "ENOENT") throw error;
-    }
-  }));
-};
-
-const cleanupAndForward = async (files, originalError, next) => {
-  try {
-    await removeUploadedFiles(files);
-  } catch (cleanupError) {
-    return next(new AggregateError(
-      [originalError, cleanupError],
-      "The request failed and its uploaded evidence could not be fully cleaned up."
-    ));
-  }
-  next(originalError);
-};
-
-const saveAttachments = async (files, complaintId, userId, transaction) => {
-  const records = files.map((file) => ({
-    complaintId,
-    uploadedBy: userId,
-    fileName: path.posix.basename(file.originalname.replace(/\\/g, "/")).replace(/[\u0000-\u001f]/g, "_").slice(0, 255),
-    filePath: path.relative(process.cwd(), file.path),
-    mimeType: file.mimetype,
-    sizeBytes: file.size
-  }));
-  await Attachment.bulkCreate(records, { transaction });
-};
-
-const canViewComplaint = async (user, complaint) => {
-  if (!complaint) return false;
-  if (user.role === "manager") return true;
-  if (user.role === "customer") return complaint.customerId === user.id;
-  return Boolean(await Assignment.findOne({
-    where: { complaintId: complaint.id, staffId: user.id, active: true }
-  }));
-};
+const canViewComplaint = async (user, complaint) =>
+  Boolean(complaint && ["manager", "staff"].includes(user?.role));
 
 const loadComplaint = async (req, res) => {
   const complaint = await Complaint.findByPk(req.params.id, {
@@ -93,43 +44,128 @@ const loadComplaint = async (req, res) => {
       { model: Attachment },
       { model: Feedback }
     ],
-    order: [[StatusLog, "createdAt", "ASC"]]
+    order: [[StatusLog, "createdAt", "ASC"], [StatusLog, "id", "ASC"]]
   });
   if (!(await canViewComplaint(req.user, complaint))) {
     res.status(404).render("error", { title: "Ticket not found", message: "This ticket is unavailable." });
     return null;
   }
-  if (req.user.role === "customer") {
-    complaint.Comments = complaint.Comments.filter((comment) => !comment.isInternal);
-  }
   return complaint;
 };
 
-const visibleComplaintWhere = async (user) => {
-  if (user.role === "customer") return { customerId: user.id };
-  if (user.role === "staff") {
-    const assignments = await Assignment.findAll({
-      attributes: ["complaintId"],
-      where: { staffId: user.id, active: true }
-    });
-    return { id: { [Op.in]: assignments.map((assignment) => assignment.complaintId) } };
-  }
-  return {};
-};
+const visibleComplaintWhere = async () => ({});
 
-const changeStatus = async (complaint, status, userId, note, transaction) => {
+const changeStatus = async (complaint, status, actorUser, note, transaction) => {
   const previous = complaint.status;
   complaint.status = status;
-  if (["Closed", "Rejected"].includes(status)) complaint.closedAt = new Date();
-  if (status === "Investigating" && previous === "Resolved") complaint.closedAt = null;
+  if (["Resolved", "Closed", "Rejected"].includes(status)) complaint.closedAt = new Date();
+  if (PENDING_STATUSES.includes(status)) complaint.closedAt = null;
   await complaint.save({ transaction });
   await StatusLog.create({
     complaintId: complaint.id,
-    changedBy: userId,
+    ticketNo: complaint.ticketNo,
+    changedBy: actorUser?.id || null,
+    actorName: actorUser?.name || "System",
     fromStatus: previous,
     toStatus: status,
+    statusCategory: statusCategoryFor(status),
     note: note || null
   }, { transaction });
+};
+
+const referralType = "quality-finding";
+const activeReferralStates = ["pending", "acknowledged"];
+const referralBranchPattern = /^[A-Za-z0-9._-]{1,40}$/;
+const referralCodePattern = /^[A-Za-z0-9._:-]{1,64}$/;
+
+const referralNotices = {
+  sent: "Referral sent to DALICheck.",
+  duplicate: "DALICheck already had this referral; the original result was kept.",
+  pending: "The referral was recorded and stays pending until DALICheck is reachable.",
+  rejected: "DALICheck rejected the referral. Review the reason, then send a corrected referral.",
+  exists: "This complaint already has an active referral.",
+  closed: "Closed and rejected complaints cannot be referred.",
+  missing: "There is no referral to retry.",
+  notpending: "Only a pending referral can be retried.",
+  notconfigured: "DALICheck is not configured on this server."
+};
+
+const referralFailure = (message, status, code) =>
+  Object.assign(new Error(message), { status, code });
+
+// Sends stored referral intent. The eventId and payload are never rebuilt, so a
+// retry is byte-for-byte the same logical event. A timeout leaves the referral
+// pending because the remote outcome is unknown.
+const deliverReferral = async (referral) => {
+  let result;
+  try {
+    result = await createReferral(JSON.parse(referral.payload));
+  } catch (error) {
+    referral.attempts += 1;
+    referral.lastAttemptAt = new Date();
+    referral.errorCode = String(error.code || "dependency_unavailable").slice(0, 64);
+    referral.errorMessage = String(error.message || "DALICheck could not be reached.").slice(0, 500);
+    await referral.save();
+    return "pending";
+  }
+
+  referral.attempts += 1;
+  referral.lastAttemptAt = new Date();
+  const body = result.body || {};
+
+  if (result.ok && ["accepted", "duplicate"].includes(body.status)) {
+    referral.state = "acknowledged";
+    referral.findingRef = typeof body.findingRef === "string" ? body.findingRef.slice(0, 64) : null;
+    referral.findingStatus = typeof body.findingStatus === "string" ? body.findingStatus.slice(0, 40) : null;
+    referral.errorCode = null;
+    referral.errorMessage = null;
+    await referral.save();
+    return body.status === "duplicate" ? "duplicate" : "sent";
+  }
+
+  if (result.ok && body.status === "rejected") {
+    referral.state = "rejected";
+    referral.errorCode = String(body.code || "rejected").slice(0, 64);
+    referral.errorMessage = String(body.message || "DALICheck rejected the referral.").slice(0, 500);
+    await referral.save();
+    return "rejected";
+  }
+
+  if (result.status >= 500 || result.status === 429) {
+    referral.errorCode = String(body.error || `http_${result.status}`).slice(0, 64);
+    referral.errorMessage = String(body.message || "DALICheck is temporarily unavailable.").slice(0, 500);
+    await referral.save();
+    return "pending";
+  }
+
+  referral.state = "rejected";
+  referral.errorCode = String(body.error || body.code || `http_${result.status}`).slice(0, 64);
+  referral.errorMessage = String(body.message || "DALICheck rejected the referral.").slice(0, 500);
+  await referral.save();
+  return "rejected";
+};
+
+const sanitizeCsvCell = (value) => {
+  const str = String(value ?? "");
+  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  return `"${safe.replace(/"/g, '""')}"`;
+};
+
+const buildStatusRecordsQuery = async (user, ticketNo, statusFilter) => {
+  const scopeWhere = await visibleComplaintWhere(user);
+  const logWhere = {};
+  if (ticketNo) {
+    logWhere.ticketNo = { [Op.like]: `%${ticketNo}%` };
+  }
+  if (statusFilter === "pending") logWhere.statusCategory = "Pending";
+  if (statusFilter === "resolved") logWhere.statusCategory = "Resolved";
+  if (statusFilter === "rejected") logWhere.statusCategory = "Rejected";
+
+  if (scopeWhere.id) {
+    const visibleIds = scopeWhere.id[Op.in] || [];
+    logWhere.complaintId = { [Op.in]: visibleIds };
+  }
+  return logWhere;
 };
 
 export const dashboardPage = async (req, res, next) => {
@@ -138,7 +174,7 @@ export const dashboardPage = async (req, res, next) => {
     const [total, open, resolved, overdue, recentComplaints, unreadNotifications] = await Promise.all([
       Complaint.count({ where }),
       Complaint.count({ where: { ...where, status: { [Op.in]: activeStatuses } } }),
-      Complaint.count({ where: { ...where, status: { [Op.in]: ["Resolved", "Closed"] } } }),
+      Complaint.count({ where: { ...where, status: { [Op.in]: closedStatuses } } }),
       Complaint.count({
         where: {
           ...where,
@@ -150,16 +186,17 @@ export const dashboardPage = async (req, res, next) => {
         where,
         include: ticketIncludes,
         order: [["createdAt", "DESC"]],
-        limit: 6
+        limit: 8
       }),
       Notification.count({ where: { userId: req.user.id, readAt: null } })
     ]);
 
     res.render("dashboard", {
-      title: "Overview",
+      title: "Dashboard",
       total, open, resolved, overdue, recentComplaints, unreadNotifications,
       page: "dashboard",
-      greeting: req.user.name.split(" ")[0]
+      greeting: req.user.name.split(" ")[0],
+      updatedTicket: req.query.updated ? String(req.query.updated) : null
     });
   } catch (error) {
     next(error);
@@ -169,140 +206,205 @@ export const dashboardPage = async (req, res, next) => {
 export const listComplaints = async (req, res, next) => {
   try {
     const history = req.query.history === "1";
-    const where = await visibleComplaintWhere(req.user);
-    const complaints = await Complaint.findAll({
-      where: history
-        ? { ...where, status: { [Op.in]: [...closedStatuses, "Rejected"] } }
-        : where,
-      include: ticketIncludes,
-      order: [["createdAt", "DESC"]]
-    });
+    const statusFilter = history
+      ? "resolved"
+      : ["pending", "resolved", "rejected"].includes(req.query.status)
+        ? req.query.status
+        : "all";
+    const searchQuery = String(req.query.q || "").trim();
+
+    const baseWhere = await visibleComplaintWhere(req.user);
+    const filterWhere = { ...baseWhere };
+
+    if (statusFilter === "pending") {
+      filterWhere.status = { [Op.in]: PENDING_STATUSES };
+    } else if (statusFilter === "resolved") {
+      filterWhere.status = { [Op.in]: RESOLVED_STATUSES };
+    } else if (statusFilter === "rejected") {
+      filterWhere.status = { [Op.in]: REJECTED_STATUSES };
+    }
+
+    if (searchQuery) {
+      filterWhere[Op.or] = [
+        { ticketNo: { [Op.like]: `%${searchQuery}%` } },
+        { subject: { [Op.like]: `%${searchQuery}%` } },
+        { storeBranch: { [Op.like]: `%${searchQuery}%` } },
+        { productIssueType: { [Op.like]: `%${searchQuery}%` } }
+      ];
+    }
+
+    const [complaints, allCount, pendingCount, resolvedCount, rejectedCount] = await Promise.all([
+      Complaint.findAll({
+        where: filterWhere,
+        include: ticketIncludes,
+        order: [["createdAt", "DESC"]]
+      }),
+      Complaint.count({ where: baseWhere }),
+      Complaint.count({ where: { ...baseWhere, status: { [Op.in]: PENDING_STATUSES } } }),
+      Complaint.count({ where: { ...baseWhere, status: { [Op.in]: RESOLVED_STATUSES } } }),
+      Complaint.count({ where: { ...baseWhere, status: { [Op.in]: REJECTED_STATUSES } } })
+    ]);
+
     res.render("complaints", {
-      title: history ? "Complaint history" : "Complaints",
+      title: "Received Complaints",
       complaints,
       history,
+      statusFilter,
+      isAllFilter: statusFilter === "all",
+      isPendingFilter: statusFilter === "pending",
+      isResolvedFilter: statusFilter === "resolved",
+      isRejectedFilter: statusFilter === "rejected",
+      searchQuery,
+      allCount,
+      pendingCount,
+      resolvedCount,
+      rejectedCount,
       page: "complaints",
-      success: req.query.created === "1" ? "Your complaint has been submitted." : null
+      updatedTicket: req.query.updated ? String(req.query.updated) : null
     });
   } catch (error) {
     next(error);
   }
 };
 
-export const newComplaintPage = async (req, res, next) => {
+export const ticketSearchPage = async (req, res, next) => {
   try {
-    const categories = await Category.findAll({ where: { isActive: true }, order: [["name", "ASC"]] });
-    res.render("complaint-new", { title: "File a complaint", categories, page: "complaints" });
+    const ticketNo = String(req.query.ticketNo || "").trim().toUpperCase();
+    const statusFilter = ["pending", "resolved", "rejected"].includes(req.query.statusFilter)
+      ? req.query.statusFilter
+      : "all";
+
+    const scopeWhere = await visibleComplaintWhere(req.user);
+    let matchedTicket = null;
+    let partialMatches = [];
+    let searchExecuted = Boolean(ticketNo);
+
+    if (ticketNo) {
+      matchedTicket = await Complaint.findOne({
+        where: { ...scopeWhere, ticketNo },
+        include: [
+          ...ticketIncludes,
+          { model: StatusLog, include: [{ model: User, as: "actor", attributes: ["id", "name", "role"] }] },
+          { model: Assignment, include: [{ model: User, as: "staff", attributes: ["id", "name"] }] }
+        ],
+        order: [[StatusLog, "createdAt", "ASC"], [StatusLog, "id", "ASC"]]
+      });
+
+      if (!matchedTicket) {
+        partialMatches = await Complaint.findAll({
+          where: { ...scopeWhere, ticketNo: { [Op.like]: `%${ticketNo}%` } },
+          include: ticketIncludes,
+          order: [["createdAt", "DESC"]],
+          limit: 20
+        });
+        if (partialMatches.length === 1) {
+          matchedTicket = await Complaint.findByPk(partialMatches[0].id, {
+            include: [
+              ...ticketIncludes,
+              { model: StatusLog, include: [{ model: User, as: "actor", attributes: ["id", "name", "role"] }] },
+              { model: Assignment, include: [{ model: User, as: "staff", attributes: ["id", "name"] }] }
+            ],
+            order: [[StatusLog, "createdAt", "ASC"], [StatusLog, "id", "ASC"]]
+          });
+          partialMatches = [];
+        }
+      }
+    }
+
+    const logWhere = await buildStatusRecordsQuery(req.user, ticketNo, statusFilter);
+    const baseLogWhere = await buildStatusRecordsQuery(req.user, ticketNo, "all");
+
+    const [statusRecords, totalRecords, pendingRecords, resolvedRecords, rejectedRecords] = await Promise.all([
+      StatusLog.findAll({
+        where: logWhere,
+        include: [
+          { model: Complaint, attributes: ["id", "ticketNo", "subject", "status", "storeBranch"] },
+          { model: User, as: "actor", attributes: ["id", "name", "role"] }
+        ],
+        order: [["createdAt", "DESC"], ["id", "DESC"]],
+        limit: 100
+      }),
+      StatusLog.count({ where: baseLogWhere }),
+      StatusLog.count({ where: { ...baseLogWhere, statusCategory: "Pending" } }),
+      StatusLog.count({ where: { ...baseLogWhere, statusCategory: "Resolved" } }),
+      StatusLog.count({ where: { ...baseLogWhere, statusCategory: "Rejected" } })
+    ]);
+
+    const managerStatusOptions = matchedTicket
+      ? ALL_STATUSES.filter((s) => s !== matchedTicket.status)
+      : [];
+
+    res.render("ticket-search", {
+      title: "Ticket Search & Status Records",
+      page: "ticket-search",
+      ticketNo,
+      statusFilter,
+      isAllStatus: statusFilter === "all",
+      isPendingStatusFilter: statusFilter === "pending",
+      isResolvedStatusFilter: statusFilter === "resolved",
+      isRejectedStatusFilter: statusFilter === "rejected",
+      searchExecuted,
+      matchedTicket,
+      partialMatches,
+      statusRecords,
+      totalRecords,
+      pendingRecords,
+      resolvedRecords,
+      rejectedRecords,
+      canManagerQuickUpdate: ["manager", "staff"].includes(req.user.role),
+      managerStatusOptions,
+      updated: req.query.updated === "1"
+    });
   } catch (error) {
     next(error);
   }
 };
 
-export const createComplaint = async (req, res, next) => {
-  const files = req.files || [];
-  const subject = String(req.body.subject || "").trim();
-  const description = String(req.body.description || "").trim();
-  const categoryId = Number(req.body.categoryId);
-  const priority = ["Low", "Medium", "High", "Urgent"].includes(req.body.priority) ? req.body.priority : "Medium";
-
-  if (subject.length < 5 || subject.length > 180 || description.length < 20 || description.length > 10000 ||
-      !Number.isInteger(categoryId)) {
-    try {
-      await removeUploadedFiles(files);
-    } catch (error) {
-      return next(error);
-    }
-    return res.status(422).render("error", {
-      title: "Check your complaint",
-      message: "Add a subject (5–180 characters), a description (20–10,000 characters), and choose a category."
-    });
-  }
-
+export const exportStatusRecordsCsv = async (req, res, next) => {
   try {
-    for (const file of files) {
-      if (!(await isValidEvidence(file))) {
-        await removeUploadedFiles(files);
-        return res.status(422).render("error", {
-          title: "Evidence file is invalid",
-          message: "Only genuine JPG, PNG, and PDF files can be attached."
-        });
-      }
-    }
-    const category = await Category.findOne({ where: { id: categoryId, isActive: true } });
-    if (!category) {
-      await removeUploadedFiles(files);
-      return res.status(422).render("error", {
-        title: "Category unavailable",
-        message: "Please choose an active complaint category."
-      });
-    }
+    const ticketNo = String(req.query.ticketNo || "").trim().toUpperCase();
+    const statusFilter = ["pending", "resolved", "rejected"].includes(req.query.statusFilter)
+      ? req.query.statusFilter
+      : "all";
 
-    const ticketNo = `DR-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-    const managers = await User.findAll({ where: { role: "manager", isActive: true }, attributes: ["id"] });
-    await sequelize.transaction(async (transaction) => {
-      const complaint = await Complaint.create({
-        ticketNo, subject, description, priority,
-        categoryId: category.id,
-        customerId: req.user.id,
-        slaDueAt: new Date(Date.now() + category.slaHours * 60 * 60 * 1000)
-      }, { transaction });
-      await StatusLog.create({
-        complaintId: complaint.id,
-        changedBy: req.user.id,
-        toStatus: "New",
-        note: "Complaint submitted"
-      }, { transaction });
-      await saveAttachments(files, complaint.id, req.user.id, transaction);
-      await Promise.all(managers.map(({ id }) =>
-        makeNotification(id, complaint.id, `New complaint ${ticketNo} is ready for review.`, transaction)
-      ));
+    const logWhere = await buildStatusRecordsQuery(req.user, ticketNo, statusFilter);
+    const records = await StatusLog.findAll({
+      where: logWhere,
+      include: [
+        { model: Complaint, attributes: ["ticketNo", "subject", "status", "storeBranch"] },
+        { model: User, as: "actor", attributes: ["name", "role"] }
+      ],
+      order: [["createdAt", "DESC"], ["id", "DESC"]],
+      limit: 500
     });
-    res.redirect("/complaints?created=1");
-  } catch (error) {
-    await cleanupAndForward(files, error, next);
-  }
-};
 
-export const uploadAttachments = async (req, res, next) => {
-  const files = req.files || [];
-  try {
-    const complaint = await Complaint.findByPk(req.params.id);
-    if (!complaint || complaint.customerId !== req.user.id) {
-      await removeUploadedFiles(files);
-      return res.status(404).render("error", { title: "Ticket not found", message: "This ticket is unavailable." });
-    }
-    if (["Closed", "Rejected"].includes(complaint.status)) {
-      await removeUploadedFiles(files);
-      return res.status(409).render("error", { title: "Evidence upload unavailable", message: "Evidence cannot be added to a closed or rejected complaint." });
-    }
-    for (const file of files) {
-      if (!(await isValidEvidence(file))) {
-        await removeUploadedFiles(files);
-        return res.status(422).render("error", {
-          title: "Evidence file is invalid",
-          message: "Only genuine JPG, PNG, and PDF files can be attached."
-        });
-      }
-    }
-    if (!files.length) {
-      return res.status(422).render("error", {
-        title: "Choose an evidence file",
-        message: "Select at least one JPG, PNG, or PDF file to upload."
-      });
-    }
-    await sequelize.transaction(async (transaction) => {
-      await saveAttachments(files, complaint.id, req.user.id, transaction);
-      const assignment = await Assignment.findOne({
-        where: { complaintId: complaint.id, active: true },
-        transaction
-      });
-      if (assignment) {
-        await makeNotification(assignment.staffId, complaint.id, `New evidence was added to ${complaint.ticketNo}.`, transaction);
-      }
-    });
-    res.redirect(`/complaints/${complaint.id}`);
+    const header = [
+      "Ticket Number",
+      "Status (Pending/Resolved)",
+      "From Stage",
+      "To Stage",
+      "Store / Branch",
+      "Recorded By",
+      "Note",
+      "Recorded At"
+    ].map(sanitizeCsvCell).join(",");
+
+    const lines = records.map((log) => [
+      log.ticketNo || log.Complaint?.ticketNo || "",
+      log.statusCategory || statusCategoryFor(log.toStatus),
+      log.fromStatus || "Initial",
+      log.toStatus,
+      log.Complaint?.storeBranch || "",
+      log.actorName || log.actor?.name || "Resident",
+      log.note || "",
+      log.createdAt ? new Date(log.createdAt).toISOString() : ""
+    ].map(sanitizeCsvCell).join(","));
+
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", 'attachment; filename="status-records-by-ticket.csv"');
+    res.send([header, ...lines].join("\r\n"));
   } catch (error) {
-    await cleanupAndForward(files, error, next);
+    next(error);
   }
 };
 
@@ -339,6 +441,24 @@ export const complaintDetail = async (req, res, next) => {
       where: { complaintId: complaint.id, staffId: req.user.id, active: true }
     });
     const statusOptions = allowedTransitions[complaint.status] || [];
+    const showIntegration = ["manager", "staff"].includes(req.user.role);
+    const referral = showIntegration
+      ? await ComplaintReferral.findOne({
+        where: { complaintId: complaint.id },
+        order: [["createdAt", "DESC"]]
+      })
+      : null;
+    const findingLinks = showIntegration
+      ? await QualityFindingLink.findAll({
+        where: { complaintId: complaint.id },
+        order: [["receivedAt", "DESC"]]
+      })
+      : [];
+    const noticeKey = typeof req.query.referral === "string" ? req.query.referral : null;
+    const managerStatusOptions = ["manager", "staff"].includes(req.user.role)
+      ? ALL_STATUSES.filter((s) => s !== complaint.status)
+      : [];
+
     res.render("complaint-detail", {
       title: complaint.ticketNo,
       complaint,
@@ -346,12 +466,23 @@ export const complaintDetail = async (req, res, next) => {
       ownAssignment,
       page: "complaints",
       overdue: complaint.slaDueAt < new Date() && activeStatuses.includes(complaint.status),
-      canReview: req.user.role === "manager" && activeStatuses.includes(complaint.status),
-      canReject: req.user.role === "manager" && ["New", "Under Review"].includes(complaint.status),
-      canUpdateStatus: req.user.role === "staff" && Boolean(ownAssignment) && statusOptions.length > 0,
+      canReview: req.user.role === "manager",
+      canReject: req.user.role === "manager" && !["Rejected", "Closed"].includes(complaint.status),
+      canUpdateStatus: false,
+      canManagerUpdateStatus: ["manager", "staff"].includes(req.user.role),
+      managerStatusOptions,
       statusOptions,
-      canGiveFeedback: req.user.role === "customer" && complaint.status === "Resolved",
-      canUploadEvidence: req.user.role === "customer" && !["Closed", "Rejected"].includes(complaint.status)
+      updatedTicket: req.query.updated === "1",
+      showIntegration,
+      referral,
+      findingLinks,
+      integrationReady: integrationConfig.outboundConfigured,
+      canRefer: req.user.role === "manager" &&
+        !["Closed", "Rejected"].includes(complaint.status) &&
+        !activeReferralStates.includes(referral?.state),
+      canRetryReferral: req.user.role === "manager" && referral?.state === "pending",
+      integrationNotice: noticeKey ? (referralNotices[noticeKey] || "The referral request could not be completed.") : null,
+      integrationNoticeError: ["pending", "rejected", "exists", "closed", "missing", "notpending", "notconfigured"].includes(noticeKey)
     });
   } catch (error) {
     next(error);
@@ -365,22 +496,20 @@ export const managerDecision = async (req, res, next) => {
 
   try {
     const complaint = await Complaint.findByPk(req.params.id);
-    const pendingReview = complaint && ["New", "Under Review"].includes(complaint.status);
-    if (!complaint || !activeStatuses.includes(complaint.status) || (action === "reject" && !pendingReview)) {
-      return res.status(409).render("error", {
-        title: "Ticket already updated",
-        message: "This ticket is no longer waiting for a manager decision."
+    if (!complaint) {
+      return res.status(404).render("error", {
+        title: "Ticket not found",
+        message: "This ticket is unavailable."
       });
     }
 
     await sequelize.transaction(async (transaction) => {
       if (action === "reject") {
-        if (note.length < 5) throw new Error("Please include a reason of at least five characters.");
-        if (complaint.status === "New") {
-          await changeStatus(complaint, "Under Review", req.user.id, "Manager review started", transaction);
+        const rejectNote = note || "Marked as Rejected by manager";
+        await changeStatus(complaint, "Rejected", req.user, rejectNote, transaction);
+        if (complaint.customerId) {
+          await makeNotification(complaint.customerId, complaint.id, `Your complaint ${complaint.ticketNo} was rejected.`, transaction);
         }
-        await changeStatus(complaint, "Rejected", req.user.id, note, transaction);
-        await makeNotification(complaint.customerId, complaint.id, `Your complaint ${complaint.ticketNo} was rejected. See its case history for the reason.`, transaction);
         return;
       }
 
@@ -390,9 +519,6 @@ export const managerDecision = async (req, res, next) => {
       });
       if (action !== "assign" || !staffUser) throw new Error("Choose an active staff member to assign this ticket.");
 
-      if (complaint.status === "New") {
-        await changeStatus(complaint, "Under Review", req.user.id, "Manager review started", transaction);
-      }
       await Assignment.update(
         { active: false },
         { where: { complaintId: complaint.id, active: true }, transaction }
@@ -403,20 +529,25 @@ export const managerDecision = async (req, res, next) => {
         assignedBy: req.user.id
       }, { transaction });
       if (complaint.status === "New" || complaint.status === "Under Review") {
-        await changeStatus(complaint, "Assigned", req.user.id, note || `Assigned to ${staffUser.name}`, transaction);
+        await changeStatus(complaint, "Assigned", req.user, note || `Assigned to ${staffUser.name}`, transaction);
       } else {
         await StatusLog.create({
           complaintId: complaint.id,
+          ticketNo: complaint.ticketNo,
           changedBy: req.user.id,
+          actorName: req.user.name,
           fromStatus: complaint.status,
           toStatus: complaint.status,
-          note: note || `Reassigned to ${staffUser.name}`
+          statusCategory: statusCategoryFor(complaint.status),
+          note: note || `Assigned to ${staffUser.name}`
         }, { transaction });
       }
       await makeNotification(staffUser.id, complaint.id, `Complaint ${complaint.ticketNo} has been assigned to you.`, transaction);
-      await makeNotification(complaint.customerId, complaint.id, `Your complaint ${complaint.ticketNo} has been assigned for investigation.`, transaction);
+      if (complaint.customerId) {
+        await makeNotification(complaint.customerId, complaint.id, `Your complaint ${complaint.ticketNo} has been assigned for investigation.`, transaction);
+      }
     });
-    res.redirect(`/complaints/${req.params.id}`);
+    res.redirect(`/complaints/${req.params.id}?updated=1`);
   } catch (error) {
     if (error.message.startsWith("Please include") || error.message.startsWith("Choose an active")) {
       return res.status(422).render("error", { title: "Decision required", message: error.message });
@@ -425,29 +556,185 @@ export const managerDecision = async (req, res, next) => {
   }
 };
 
+export const referComplaint = async (req, res, next) => {
+  const complaintId = Number(req.params.id);
+  const branchCode = String(req.body.branchCode || "").trim();
+  const sku = String(req.body.sku || "").trim();
+  const summary = String(req.body.summary || "").trim().slice(0, 500);
+
+  if (!integrationConfig.outboundConfigured) {
+    return res.status(503).render("error", {
+      title: "Integration unavailable",
+      message: "DALICheck is not configured. Set DALI_INTEGRATION_ENABLED, DALICHECK_BASE_URL, and DALICHECK_API_TOKEN."
+    });
+  }
+  if (!Number.isInteger(complaintId)) {
+    return res.status(404).render("error", { title: "Ticket not found", message: "This ticket is unavailable." });
+  }
+  if (!referralBranchPattern.test(branchCode) || !referralCodePattern.test(sku)) {
+    return res.status(422).render("error", {
+      title: "Product context required",
+      message: "Enter a branch code (1-40 characters) and a product SKU (1-64 characters) using letters, digits, dot, dash, colon, or underscore."
+    });
+  }
+
+  try {
+    let referral;
+    try {
+      referral = await sequelize.transaction(async (transaction) => {
+        // Serialize manager decisions on this ticket so two clicks with
+        // different event IDs cannot create two active referrals.
+        const complaint = await Complaint.findByPk(complaintId, {
+          transaction,
+          lock: transaction.LOCK.UPDATE
+        });
+        if (!complaint) throw referralFailure("This ticket is unavailable.", 404, "not_found");
+        if (["Closed", "Rejected"].includes(complaint.status)) {
+          throw referralFailure("Closed and rejected complaints cannot be referred.", 409, "complaint_closed");
+        }
+
+        const active = await ComplaintReferral.findOne({
+          where: { complaintId, referralType, state: activeReferralStates },
+          transaction
+        });
+        if (active) {
+          throw referralFailure("This complaint already has an active referral.", 409, "referral_already_active");
+        }
+
+        const category = await Category.findByPk(complaint.categoryId, { transaction });
+        const complaintRef = await ensureComplaintRef(complaint.id, transaction);
+        const eventId = crypto.randomUUID();
+        const occurredAt = new Date().toISOString();
+        const categoryCode = integrationConfig.categoryCodeFor(category?.name);
+        const payload = {
+          schemaVersion: 1,
+          eventId,
+          complaintRef,
+          ticketNo: complaint.ticketNo,
+          branchCode,
+          sku,
+          ...(categoryCode ? { categoryCode } : {}),
+          summary: summary || complaint.subject.slice(0, 500),
+          occurredAt
+        };
+
+        const created = await ComplaintReferral.create({
+          complaintId: complaint.id,
+          complaintRef,
+          referralType,
+          eventId,
+          state: "pending",
+          payload: JSON.stringify(payload),
+          payloadHash: hashPayload(payload),
+          approvedBy: req.user.id,
+          approvedAt: new Date()
+        }, { transaction });
+
+        // The referral is an audit event, not a complaint status change.
+        await StatusLog.create({
+          complaintId: complaint.id,
+          ticketNo: complaint.ticketNo,
+          changedBy: req.user.id,
+          actorName: req.user.name,
+          fromStatus: complaint.status,
+          toStatus: complaint.status,
+          statusCategory: statusCategoryFor(complaint.status),
+          note: `Quality referral ${eventId} approved for DALICheck`
+        }, { transaction });
+
+        return created;
+      });
+    } catch (error) {
+      if (error.status === 404) {
+        return res.status(404).render("error", { title: "Ticket not found", message: "This ticket is unavailable." });
+      }
+      if (error.code === "referral_already_active") {
+        return res.redirect(`/complaints/${complaintId}?referral=exists`);
+      }
+      if (error.code === "complaint_closed") {
+        return res.redirect(`/complaints/${complaintId}?referral=closed`);
+      }
+      throw error;
+    }
+
+    // Delivery happens after the local commit. A failed send never rolls back
+    // the recorded intent.
+    const outcome = await deliverReferral(referral);
+    res.redirect(`/complaints/${complaintId}?referral=${outcome}`);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const retryReferral = async (req, res, next) => {
+  const complaintId = Number(req.params.id);
+  if (!Number.isInteger(complaintId)) {
+    return res.status(404).render("error", { title: "Ticket not found", message: "This ticket is unavailable." });
+  }
+  if (!integrationConfig.outboundConfigured) {
+    return res.redirect(`/complaints/${complaintId}?referral=notconfigured`);
+  }
+
+  try {
+    const referral = await ComplaintReferral.findOne({
+      where: { complaintId },
+      order: [["createdAt", "DESC"]]
+    });
+    if (!referral) return res.redirect(`/complaints/${complaintId}?referral=missing`);
+    if (referral.state !== "pending") return res.redirect(`/complaints/${complaintId}?referral=notpending`);
+
+    const outcome = await deliverReferral(referral);
+    res.redirect(`/complaints/${complaintId}?referral=${outcome}`);
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const updateComplaintStatus = async (req, res, next) => {
   const status = String(req.body.status || "");
-  const note = String(req.body.note || "").trim().slice(0, 2000);
+  const rawNote = String(req.body.note || "").trim().slice(0, 2000);
+  const returnTo = ["ticket-search", "dashboard", "complaints"].includes(req.body.returnTo)
+    ? req.body.returnTo
+    : "detail";
   try {
     const complaint = await Complaint.findByPk(req.params.id);
     if (!(await canViewComplaint(req.user, complaint))) {
       return res.status(404).render("error", { title: "Ticket not found", message: "This ticket is unavailable." });
     }
-    if (req.user.role !== "staff" || !allowedTransitions[complaint.status]?.includes(status)) {
-      return res.status(409).render("error", { title: "Status cannot be changed", message: "That status transition is not available for this ticket." });
-    }
-    if (status === "Resolved" && note.length < 10) {
-      return res.status(422).render("error", { title: "Resolution details required", message: "Please provide at least 10 characters describing the resolution." });
+    if (!ALL_STATUSES.includes(status)) {
+      return res.status(422).render("error", { title: "Invalid status", message: "Please choose a valid ticket status." });
     }
 
-    await sequelize.transaction(async (transaction) => {
-      await changeStatus(complaint, status, req.user.id, note, transaction);
-      const message = status === "Resolved"
-        ? `Complaint ${complaint.ticketNo} is resolved. Please review the outcome.`
-        : `Complaint ${complaint.ticketNo} is now ${status}.`;
-      await makeNotification(complaint.customerId, complaint.id, message, transaction);
-    });
-    res.redirect(`/complaints/${complaint.id}`);
+    const note = rawNote || (
+      status === "Resolved"
+        ? "Marked as Resolved"
+        : status === "Rejected"
+          ? "Marked as Rejected"
+          : `Status updated to ${status}`
+    );
+
+    if (status !== complaint.status || rawNote) {
+      await sequelize.transaction(async (transaction) => {
+        await changeStatus(complaint, status, req.user, note, transaction);
+        if (complaint.customerId) {
+          const message = status === "Resolved"
+            ? `Complaint ${complaint.ticketNo} is resolved.`
+            : `Complaint ${complaint.ticketNo} is now ${status}.`;
+          await makeNotification(complaint.customerId, complaint.id, message, transaction);
+        }
+      });
+    }
+
+    if (returnTo === "ticket-search") {
+      return res.redirect(`/ticket-search?ticketNo=${encodeURIComponent(complaint.ticketNo)}&updated=1`);
+    }
+    if (returnTo === "dashboard") {
+      return res.redirect(`/dashboard?updated=${encodeURIComponent(complaint.ticketNo)}`);
+    }
+    if (returnTo === "complaints") {
+      return res.redirect(`/complaints?updated=${encodeURIComponent(complaint.ticketNo)}`);
+    }
+    res.redirect(`/complaints/${complaint.id}?updated=1`);
   } catch (error) {
     next(error);
   }
@@ -469,7 +756,7 @@ export const addComment = async (req, res, next) => {
     if (message.length < 2 || message.length > 4000) {
       return res.status(422).render("error", { title: "Message required", message: "Your message must be between 2 and 4,000 characters." });
     }
-    const internal = req.user.role === "staff" && req.body.visibility === "internal";
+    const internal = ["staff", "manager"].includes(req.user.role) && req.body.visibility === "internal";
     await sequelize.transaction(async (transaction) => {
       await Comment.create({
         complaintId: complaint.id,
@@ -477,68 +764,12 @@ export const addComment = async (req, res, next) => {
         message,
         isInternal: internal
       }, { transaction });
-      if (!internal) {
-        const customerReplied = req.user.id === complaint.customerId;
-        const assignment = await Assignment.findOne({
-          where: { complaintId: complaint.id, active: true },
-          transaction
-        });
-        if (customerReplied && complaint.status === "Awaiting Customer") {
-          await changeStatus(complaint, "Investigating", req.user.id, "Customer replied; investigation resumed", transaction);
-          if (assignment) {
-            await makeNotification(assignment.staffId, complaint.id, `The customer replied to ${complaint.ticketNo}; investigation has resumed.`, transaction);
-          }
-        } else if (customerReplied && assignment) {
-          await makeNotification(assignment.staffId, complaint.id, `There is a new reply on ${complaint.ticketNo}.`, transaction);
-        } else if (!customerReplied) {
-          await makeNotification(complaint.customerId, complaint.id, `There is a new reply on ${complaint.ticketNo}.`, transaction);
-        }
+      if (!internal && complaint.customerId) {
+        await makeNotification(complaint.customerId, complaint.id, `There is a new reply on ${complaint.ticketNo}.`, transaction);
       }
     });
     res.redirect(`/complaints/${complaint.id}`);
   } catch (error) {
-    next(error);
-  }
-};
-
-export const submitFeedback = async (req, res, next) => {
-  const rating = Number(req.body.rating);
-  const satisfied = req.body.satisfied === "yes";
-  const comment = String(req.body.comment || "").trim().slice(0, 2000);
-  try {
-    const complaint = await Complaint.findByPk(req.params.id);
-    if (!complaint || complaint.customerId !== req.user.id) {
-      return res.status(404).render("error", { title: "Ticket not found", message: "This ticket is unavailable." });
-    }
-    if (complaint.status !== "Resolved" || !Number.isInteger(rating) || rating < 1 || rating > 5 ||
-        !["yes", "no"].includes(req.body.satisfied)) {
-      return res.status(409).render("error", { title: "Feedback unavailable", message: "Feedback is available once a complaint has been resolved. Choose a rating from 1 to 5." });
-    }
-    const assignments = await Assignment.findAll({ where: { complaintId: complaint.id, active: true } });
-    const managers = await User.findAll({ where: { role: "manager", isActive: true }, attributes: ["id"] });
-    await sequelize.transaction(async (transaction) => {
-      const feedback = await Feedback.findOne({ where: { complaintId: complaint.id }, transaction });
-      if (feedback) {
-        await feedback.update({ rating, comment }, { transaction });
-      } else {
-        await Feedback.create({ complaintId: complaint.id, customerId: req.user.id, rating, comment }, { transaction });
-      }
-      const newStatus = satisfied ? "Closed" : "Investigating";
-      await changeStatus(complaint, newStatus, req.user.id, satisfied ? "Customer confirmed resolution" : "Customer reopened the complaint", transaction);
-      const recipients = satisfied
-        ? assignments.map(({ staffId }) => staffId)
-        : [...assignments.map(({ staffId }) => staffId), ...managers.map(({ id }) => id)];
-      await Promise.all([...new Set(recipients)].map((userId) =>
-        makeNotification(userId, complaint.id, satisfied
-          ? `Complaint ${complaint.ticketNo} was confirmed and closed.`
-          : `Complaint ${complaint.ticketNo} was reopened by the customer.`, transaction)
-      ));
-    });
-    res.redirect(`/complaints/${complaint.id}`);
-  } catch (error) {
-    if (error.name === "SequelizeUniqueConstraintError") {
-      return res.status(409).render("error", { title: "Feedback already submitted", message: "This complaint already has customer feedback." });
-    }
     next(error);
   }
 };
@@ -587,7 +818,7 @@ export const reportsPage = async (req, res, next) => {
 export const teamPage = async (req, res, next) => {
   try {
     const users = await User.findAll({
-      where: { role: { [Op.in]: ["customer", "staff", "manager"] } },
+      where: { role: { [Op.in]: ["staff", "manager"] } },
       attributes: ["id", "name", "email", "role", "isActive", "createdAt"],
       order: [["role", "ASC"], ["name", "ASC"]]
     });

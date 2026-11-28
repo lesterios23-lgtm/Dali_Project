@@ -28,12 +28,15 @@ import express from "express";
 import path from "path";
 import session from "express-session";
 import router from "./routes/index.js";
+import integrationRouter from "./routes/integration.js";
 import fs from 'fs';
 import hbs from "hbs";
 import { fileURLToPath } from "url";
 import { dirname } from "path";
 import { Category, sequelize } from "./models/daliModels.js";
 import { csrfToken } from "./middleware/auth.js";
+import { ensureSchema } from "./utils/ensureSchema.js";
+import { actorNameFor, customerNameFor, statusCategoryFor } from "./utils/statusHelper.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -50,6 +53,10 @@ app.set("trust proxy", process.env.NODE_ENV === "production" ? 1 : false);
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 app.use(express.static(path.join(__dirname, "public")));
+
+// Server-to-server routes authenticate with a bearer token, not a browser
+// session, so they are mounted before session and CSRF middleware.
+app.use("/api/integration", integrationRouter);
 
 app.use(session({
   name: "dali.sid",
@@ -100,6 +107,12 @@ hbs.registerHelper("formatDate", (value) => {
     ? ""
     : new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short" }).format(date);
 });
+hbs.registerHelper("statusGroup", (status) => statusCategoryFor(status));
+hbs.registerHelper("statusGroupSlug", (status) => statusCategoryFor(status).toLowerCase());
+hbs.registerHelper("customerDisplay", (complaint) => customerNameFor(complaint));
+hbs.registerHelper("actorDisplay", (log) => actorNameFor(log));
+hbs.registerHelper("isPendingStatus", (status) => statusCategoryFor(status) === "Pending");
+hbs.registerHelper("isResolvedStatus", (status) => statusCategoryFor(status) === "Resolved");
 
 app.set("views", path.join(__dirname, "views"));
 app.set("view engine", "xian");
@@ -113,9 +126,12 @@ app.use("/", router);
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
   console.error("Request failed:", error);
+  const signedIn = Boolean(req.session?.userId);
   res.status(500).render("error", {
     title: "Something went wrong",
-    message: "We could not complete that request. Please try again."
+    message: "We could not complete that request. Please try again.",
+    backUrl: signedIn ? "/dashboard" : "/",
+    backLabel: signedIn ? "Back to dashboard" : "Back to home"
   });
 });
 
@@ -125,6 +141,7 @@ if (!process.env.ELECTRON) {
   try {
     await sequelize.authenticate();
     await sequelize.sync();
+    await ensureSchema();
     await Category.bulkCreate([
       { name: "Product quality", description: "Products, freshness, or product safety", slaHours: 24 },
       { name: "Staff service", description: "Help and service in store", slaHours: 24 },

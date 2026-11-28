@@ -36,6 +36,12 @@ export const uploadEvidence = (req, res, next) => {
         ? "Each evidence file must be 5 MB or smaller."
         : "Upload no more than five evidence files."
       : error.message;
-    res.status(422).render("error", { title: "Evidence could not be uploaded", message });
+    const signedIn = Boolean(req.session?.userId);
+    res.status(422).render("error", {
+      title: "Evidence could not be uploaded",
+      message,
+      backUrl: signedIn ? "/dashboard" : "/",
+      backLabel: signedIn ? "Back to dashboard" : "Back to home"
+    });
   });
 };

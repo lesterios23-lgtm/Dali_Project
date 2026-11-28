@@ -63,22 +63,20 @@ export const loginPage = (req, res) => {
   if (req.session.userId) return res.redirect("/dashboard");
   const errors = {
     invalid: "Email or password is incorrect.",
-    inactive: "This account is unavailable. Please contact your manager."
+    inactive: "This account is unavailable. Please contact your manager.",
+    customer_removed: "Customer accounts and dashboards have been removed. File or track your complaint directly on the home page."
   };
   const notices = {
     reset: "Your password has been updated. Sign in with your new password."
   };
   res.render("login", {
-    title: "Sign in",
+    title: "Admin & Staff Sign In",
     error: errors[req.query.error],
     success: notices[req.query.reset]
   });
 };
 
-export const registerPage = (req, res) => {
-  if (req.session.userId) return res.redirect("/dashboard");
-  res.render("register", { title: "Create an account" });
-};
+export const registerPage = (req, res) => res.redirect("/");
 
 export const forgotPasswordPage = (req, res) => {
   if (req.session.userId) return res.redirect("/dashboard");
@@ -447,51 +445,16 @@ export const loginUser = async (req, res, next) => {
     if (!user || !(await bcrypt.compare(password, user.password))) {
       return res.redirect("/login?error=invalid");
     }
+    if (user.role === "customer") {
+      return res.redirect("/login?error=customer_removed");
+    }
     startSession(req, user.id, res, next);
   } catch (error) {
     next(error);
   }
 };
 
-export const registerUser = async (req, res, next) => {
-  const name = String(req.body.name || "").trim();
-  const email = String(req.body.email || "").trim().toLowerCase();
-  const password = String(req.body.password || "");
-
-  if (name.length < 2 || name.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
-      password.length < 8 || Buffer.byteLength(password, "utf8") > 72) {
-    return res.status(422).render("register", {
-      title: "Create an account",
-      error: "Enter a valid name and email. Use a password of at least 8 characters and no more than 72 UTF-8 bytes."
-    });
-  }
-
-  try {
-    const existing = await User.findOne({ where: { email } });
-    if (existing) {
-      return res.status(409).render("register", {
-        title: "Create an account",
-        error: "An account already uses this email. Please sign in instead."
-      });
-    }
-    const user = await User.create({
-      name,
-      email,
-      username: await uniqueUsername(email.split("@")[0]),
-      password: await bcrypt.hash(password, 12),
-      role: "customer"
-    });
-    startSession(req, user.id, res, next);
-  } catch (error) {
-    if (error.name === "SequelizeUniqueConstraintError") {
-      return res.status(409).render("register", {
-        title: "Create an account",
-        error: "An account already uses this email. Please sign in instead."
-      });
-    }
-    next(error);
-  }
-};
+export const registerUser = (req, res) => res.redirect("/");
 
 export const logoutUser = (req, res, next) => {
   req.session.destroy((error) => {

@@ -2,35 +2,33 @@
 <body class="auth-page">
   <main class="auth-layout">
     <section class="auth-brand-panel">
-      <a class="brand-lockup" href="/login">
+      <a class="brand-lockup" href="/">
         <img src="/dali-logo.png" alt="DALI logo">
         <span><strong>DALI</strong><small>Resolve</small></span>
       </a>
       <div class="auth-intro">
-        <span class="eyebrow">CUSTOMER CARE, MADE CLEAR</span>
         <h1>Every concern deserves<br><em>a resolution.</em></h1>
-        <p>One trusted place to report an issue, follow its progress, and hear back from our team.</p>
+        <p>Sign in to the DALIResolve Admin &amp; Staff portal to review received complaints, search tickets, and record case statuses.</p>
       </div>
-      <div class="auth-brand-foot"><span class="brand-dot"></span> DALIResolve · Customer Care</div>
+      <div class="auth-brand-foot"><span class="brand-dot"></span> DALIResolve · Admin &amp; Staff Portal</div>
     </section>
     <section class="auth-form-panel">
       <div class="auth-card">
         <div class="mobile-brand"><img src="/dali-logo.png" alt="DALI logo"><span>DALI<strong>Resolve</strong></span></div>
-        <span class="eyebrow">WELCOME BACK</span>
-        <h2>Sign in to your account</h2>
-        <p class="muted">Use your email and password to continue.</p>
+        <h2>Admin &amp; Staff Sign In</h2>
+        <p class="muted">Sign in to manage received complaints and ticket statuses.</p>
         {{#if error}}<div class="alert alert-error" role="alert">{{error}}</div>{{/if}}
         {{#if success}}<div class="alert alert-success" role="status">{{success}}</div>{{/if}}
         <form method="POST" action="/login" class="form-stack">
           <input type="hidden" name="_csrf" value="{{csrfToken}}">
-          <label for="email">Email address</label>
-          <input id="email" type="email" name="email" placeholder="you@example.com" autocomplete="email" required>
-          <div class="label-row"><label for="password">Password</label><a href="/forgot-password">Forgot password?</a></div>
+          <label for="email">Work email address</label>
+          <input id="email" type="email" name="email" placeholder="admin@dali.ph" autocomplete="email" required>
+          <label for="password">Password</label>
           <input id="password" type="password" name="password" placeholder="Enter your password" autocomplete="current-password" required>
           <button type="submit" class="button button-primary button-wide">Sign in <span aria-hidden="true">→</span></button>
         </form>
-        <p class="auth-switch">New to DALIResolve? <a href="/register">Create an account</a></p>
-        <p class="auth-security"><span aria-hidden="true">▣</span> Your account and complaint details are private.</p>
+        <p class="auth-switch">Are you a customer? <a href="/">File or track a complaint on the home page →</a></p>
+        <p class="auth-security"><span aria-hidden="true">▣</span> Authorized DALIResolve administrators and staff only.</p>
       </div>
     </section>
   </main>

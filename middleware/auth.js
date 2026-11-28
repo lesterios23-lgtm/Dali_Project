@@ -7,10 +7,12 @@ export const requireAuth = async (req, res, next) => {
 
   try {
     const user = await User.findByPk(req.session.userId);
-    if (!user || !user.isActive) {
+    if (!user || !user.isActive || user.role === "customer") {
+      const target = user?.role === "customer" ? "/" : "/login?error=inactive";
       return req.session.destroy((error) => {
         if (error) return next(error);
-        res.redirect("/login?error=inactive");
+        res.clearCookie("dali.sid");
+        res.redirect(target);
       });
     }
     req.user = user;
@@ -18,7 +20,6 @@ export const requireAuth = async (req, res, next) => {
     res.locals.avatarUrl = user.profilePicture
       ? `/profile/avatar?v=${new Date(user.updatedAt).getTime()}`
       : null;
-    res.locals.isCustomer = user.role === "customer";
     res.locals.isStaff = user.role === "staff";
     res.locals.isManager = user.role === "manager";
     next();
@@ -61,9 +62,12 @@ export const verifyCsrfToken = async (req, res, next) => {
     } catch (error) {
       return next(error);
     }
+    const signedIn = Boolean(req.session?.userId);
     return res.status(403).render("error", {
       title: "Request expired",
-      message: "This form has expired. Go back, refresh the page, and try again."
+      message: "This form has expired. Go back, refresh the page, and try again.",
+      backUrl: signedIn ? "/dashboard" : "/",
+      backLabel: signedIn ? "Back to dashboard" : "Back to home"
     });
   }
   next();

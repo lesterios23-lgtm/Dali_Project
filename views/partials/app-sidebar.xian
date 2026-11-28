@@ -3,21 +3,26 @@
     <img src="/dali-logo.png" alt="">
     <span><strong>DALI</strong><small>Resolve</small></span>
   </a>
-  <div class="workspace-label">Menu</div>
+  <div class="workspace-label">WORKSPACE</div>
   <nav class="side-nav" aria-label="Main navigation">
-    <a class="{{#if (eq page 'dashboard')}}active{{/if}}" href="/dashboard"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg> Home</a>
-    <a class="{{#if (eq page 'complaints')}}active{{/if}}" href="/complaints"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M7 3h8l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM14 3v6h6M9 13h7m-7 4h7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg> Complaints</a>
+    <a class="{{#if (eq page 'dashboard')}}active{{/if}}" href="/dashboard"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg> Dashboard</a>
+    <a class="{{#if (eq page 'complaints')}}active{{/if}}" href="/complaints"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M7 3h8l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM14 3v6h6M9 13h7m-7 4h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> Received Complaints</a>
+    <a class="{{#if (eq page 'ticket-search')}}active{{/if}}" href="/ticket-search"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg> Ticket Search &amp; Logs</a>
     {{#if isManager}}
-      <div class="workspace-label nav-spacer">MANAGEMENT</div>
+      <div class="workspace-label nav-spacer">ADMINISTRATION</div>
       <a class="{{#if (eq page 'reports')}}active{{/if}}" href="/reports"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M4 20V10m8 10V4m8 16v-7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> Reports</a>
-      <a class="{{#if (eq page 'team')}}active{{/if}}" href="/team"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m6-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm6-7.5a4 4 0 0 1 0 7.75M20 21v-2a4 4 0 0 0-3-3.87" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg> Team</a>
-      <a class="{{#if (eq page 'categories')}}active{{/if}}" href="/categories"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="m12 3 9 9-9 9-9-9z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg> Categories</a>
+      <a class="{{#if (eq page 'team')}}active{{/if}}" href="/team"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m6-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm6-7.5a4 4 0 0 1 0 7.75M20 21v-2a4 4 0 0 0-3-3.87" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> Team &amp; Staff</a>
+      <a class="{{#if (eq page 'categories')}}active{{/if}}" href="/categories"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="m12 3 9 9-9 9-9-9z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg> Categories</a>
     {{/if}}
-    <a class="{{#if (eq page 'profile')}}active{{/if}}" href="/profile"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.4" stroke="currentColor" stroke-width="1.7"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg> Profile</a>
-    <a class="{{#if (eq page 'notifications')}}active{{/if}}" href="/notifications"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg> Notifications</a>
+    <div class="workspace-label nav-spacer">ACCOUNT</div>
+    <a class="{{#if (eq page 'notifications')}}active{{/if}}" href="/notifications"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> Notifications</a>
+    <a class="{{#if (eq page 'profile')}}active{{/if}}" href="/profile"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.4" stroke="currentColor" stroke-width="1.8"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg> My Profile</a>
   </nav>
   <div class="sidebar-bottom">
-    <div class="sidebar-help"><span class="help-mark" aria-hidden="true">?</span><div><strong>Need a hand?</strong><small>We’re here to help.</small></div></div>
+    <a class="sidebar-help sidebar-public-link" href="/" target="_blank" rel="noopener">
+      <span class="help-mark" aria-hidden="true">↗</span>
+      <div><strong>Public Landing Page</strong><small>Resident filing &amp; tracking</small></div>
+    </a>
     <div class="sidebar-profile">
       {{#if avatarUrl}}<img class="avatar" src="{{avatarUrl}}" alt="">{{else}}<span class="avatar">{{initials currentUser.name}}</span>{{/if}}
       <div class="profile-copy"><strong>{{currentUser.name}}</strong><small>{{currentUser.role}}</small></div>

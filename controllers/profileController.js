@@ -78,8 +78,7 @@ const buildRoleStats = async (user) => {
       Complaint.findAll({
         where: { id: { [Op.in]: complaintIds } },
         include: [
-          { model: Category, attributes: ["name"] },
-          { model: User, as: "customer", attributes: ["name"] }
+          { model: Category, attributes: ["name"] }
         ],
         order: [["createdAt", "DESC"]],
         limit: 5
@@ -89,7 +88,7 @@ const buildRoleStats = async (user) => {
   }
 
   const [userCount, staffCount, activeStaff, recentAudit] = await Promise.all([
-    User.count(),
+    User.count({ where: { role: { [Op.in]: ["staff", "manager"] } } }),
     User.count({ where: { role: "staff" } }),
     User.count({ where: { role: "staff", isActive: true } }),
     StatusLog.findAll({

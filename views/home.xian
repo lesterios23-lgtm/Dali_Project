@@ -1,8 +1,458 @@
-{{> head }}
-<body class="bg-gray-50">
-  <div class="container mx-auto px-4 py-8">
-    <h1 class="text-3xl font-bold text-center mt-10">Welcome to XianFire 🔥</h1>
-    <p class="text-center mt-4">Home Page</p>
-    
-  </div>
-{{> footer }}
+{{> head}}
+<body class="landing-page">
+  <header class="dali-header">
+    <div class="landing-container dali-header-inner">
+      <a class="brand-lockup" href="/">
+        <img src="/dali-logo.png" alt="DALI Everyday Grocery">
+        <span><strong>DALI</strong><small>Everyday Grocery</small></span>
+      </a>
+      <nav class="dali-nav" aria-label="DALI navigation">
+        <a href="#who-we-are">Who We Are</a>
+        <a href="#how-we-work">How We Work</a>
+        <a href="#what-we-offer">What We Offer</a>
+        <a href="#track-ticket">Track Ticket</a>
+      </nav>
+      <div class="dali-header-actions">
+        <a href="#complaint-report" class="button button-primary">Resident Complaint</a>
+        {{#if isSignedInAdmin}}
+          <a href="/dashboard" class="button button-secondary">Admin Dashboard →</a>
+        {{else}}
+          <a href="/login" class="button button-secondary">Admin / Staff Sign In</a>
+        {{/if}}
+      </div>
+    </div>
+  </header>
+
+  <main>
+    {{#if submittedComplaint}}
+      <section class="landing-confirmation-wrap" id="ticket-confirmation" aria-live="polite">
+        <div class="landing-container">
+          <div class="ticket-receipt-card">
+            <div class="ticket-receipt-head">
+              <div class="ticket-receipt-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none"><path d="m5 12 4.5 4.5L19 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+              <div>
+                <h2>Resident Complaint Received</h2>
+                <p>Save your ticket number to check whether your report is Pending or Resolved anytime.</p>
+              </div>
+              <span class="status-badge-lg status-group-{{statusGroupSlug submittedComplaint.status}}">{{submittedComplaint.statusCategory}}</span>
+            </div>
+            <div class="ticket-receipt-body">
+              <div class="ticket-number-box">
+                <span class="ticket-number-label">Complaint Ticket Number</span>
+                <strong class="ticket-number-value" id="submitted-ticket-code">{{submittedComplaint.ticketNo}}</strong>
+                <button type="button" class="button button-secondary copy-ticket-btn" data-copy-ticket="{{submittedComplaint.ticketNo}}">
+                  <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="currentColor" stroke-width="1.8"/></svg>
+                  <span>Copy Ticket Number</span>
+                </button>
+              </div>
+              <dl class="ticket-receipt-meta">
+                <div><dt>Subject</dt><dd>{{submittedComplaint.subject}}</dd></div>
+                <div><dt>Category</dt><dd>{{submittedComplaint.categoryName}}{{#if submittedComplaint.productIssueType}} · {{submittedComplaint.productIssueType}}{{/if}}</dd></div>
+                <div><dt>Current Stage</dt><dd>{{submittedComplaint.status}} ({{submittedComplaint.statusCategory}})</dd></div>
+                <div><dt>Submitted</dt><dd>{{formatDate submittedComplaint.createdAt}}</dd></div>
+              </dl>
+            </div>
+            <div class="ticket-receipt-foot">
+              <a href="/?track={{submittedComplaint.ticketNo}}#track-ticket" class="text-link">Track this ticket’s live status →</a>
+            </div>
+          </div>
+        </div>
+      </section>
+    {{/if}}
+
+    <section class="dali-hero">
+      <div class="landing-container dali-hero-grid">
+        <div class="dali-hero-copy">
+          <h1>Everyday Low Prices.<br>Highest Quality.</h1>
+          <p class="dali-hero-lead">DALI Everyday Grocery brings essential food and household products right to your neighborhood. Have a store or product concern? Submit an anonymous resident complaint with no personal details required.</p>
+          <div class="dali-hero-actions">
+            <a href="#complaint-report" class="button button-white-brand">File Resident Complaint →</a>
+            {{#if isSignedInAdmin}}
+              <a href="/dashboard" class="button button-hero-outline">Admin Dashboard →</a>
+            {{else}}
+              <a href="/login" class="button button-hero-outline">Admin / Staff Sign In</a>
+            {{/if}}
+          </div>
+          <ul class="dali-hero-highlights">
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5v4.5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <span>Open Every Day · 6:30 AM – 9:30 PM</span>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>No Customer Details Needed</span>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M8 10h8M8 14h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <span>Instant Complaint Ticket Number</span>
+            </li>
+          </ul>
+        </div>
+
+        <aside class="dali-store-card" aria-label="DALI Everyday Grocery quick info">
+          <div class="dali-store-card-brand">
+            <img src="/dali-logo.png" alt="DALI logo">
+            <div>
+              <strong>DALI Everyday Grocery</strong>
+              <span>Hard Discount Philippines</span>
+            </div>
+          </div>
+          <p class="dali-store-card-copy">Shop quality everyday essentials close to home—and reach our resident care team directly whenever something needs attention.</p>
+          <dl class="dali-store-facts">
+            <div><dt>Store Hours</dt><dd>6:30 AM – 9:30 PM Daily</dd></div>
+            <div><dt>Membership</dt><dd>None required</dd></div>
+            <div><dt>Complaint Filing</dt><dd>Anonymous · Ticket issued instantly</dd></div>
+          </dl>
+          <div class="dali-store-card-links">
+            <a href="#complaint-report" class="button button-primary button-wide">File a Resident Complaint</a>
+            <a href="#track-ticket" class="dali-card-secondary-link">Already have a ticket number? Check status →</a>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="dali-band" id="who-we-are">
+      <div class="landing-container">
+        <div class="dali-section-head">
+          <h2>Who We Are</h2>
+          <p>DALI is a neighborhood hard-discount supermarket operated by Hard Discount Philippines Inc., offering a carefully selected range of everyday food and household essentials at consistently low prices.</p>
+        </div>
+        <div class="dali-pillar-grid">
+          <article class="dali-pillar-card">
+            <span class="dali-pillar-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+            </span>
+            <h3>Neighborhood Stores</h3>
+            <p>Compact, easy-to-shop outlets situated close to residential communities for quick everyday grocery runs.</p>
+          </article>
+          <article class="dali-pillar-card">
+            <span class="dali-pillar-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M12 3v18M17 7.5c0-1.9-2.2-3-5-3s-5 1.1-5 3 2.2 2.8 5 3.3 5 1.4 5 3.4-2.2 3.3-5 3.3-5-1.3-5-3.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </span>
+            <h3>Everyday Low Prices</h3>
+            <p>No loyalty cards or gimmicks—our streamlined operations pass real savings directly to Filipino households.</p>
+          </article>
+          <article class="dali-pillar-card">
+            <span class="dali-pillar-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="m12 3 7 3.5v5c0 4.5-3 8.1-7 9.5-4-1.4-7-5-7-9.5v-5L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <h3>Quality &amp; Accountability</h3>
+            <p>Every shelf item and branch experience is backed by clear standards and a direct resident complaint desk.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="dali-band dali-band-tinted" id="how-we-work">
+      <div class="landing-container">
+        <div class="dali-section-head">
+          <h2>How We Work</h2>
+          <p>Inspired by proven European hard-discount principles, the DALI Way keeps store operations simple so quality stays high and prices stay low.</p>
+        </div>
+        <div class="dali-pillar-grid">
+          <article class="dali-pillar-card">
+            <span class="dali-pillar-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16v12H4V7Zm0 4h16M9 7V4h6v3" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+            </span>
+            <h3>Direct Carton &amp; Pallet Display</h3>
+            <p>Merchandise is stocked cleanly in display boxes and pallets to reduce handling costs and speed up shelf replenishment.</p>
+          </article>
+          <article class="dali-pillar-card">
+            <span class="dali-pillar-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1H9V5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 12h6M9 16h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </span>
+            <h3>Focused Assortment</h3>
+            <p>We carry high-turnover essentials and trusted private-label items so every product moves fresh from warehouse to basket.</p>
+          </article>
+          <article class="dali-pillar-card">
+            <span class="dali-pillar-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <h3>Direct Resident Resolution</h3>
+            <p>Residents can report product, billing, or store concerns anonymously and follow progress from Pending to Resolved using a ticket number.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="dali-band" id="what-we-offer">
+      <div class="landing-container">
+        <div class="dali-section-head">
+          <h2>What We Offer</h2>
+          <p>Curated everyday essentials covering daily household needs—from kitchen staples to home care.</p>
+        </div>
+        <div class="dali-category-grid">
+          <article class="dali-category-card">
+            <span class="dali-category-tag">Pantry</span>
+            <h3>Basic Foods &amp; Staples</h3>
+            <p>Rice, cooking oil, canned goods, noodles, sauces, and everyday cooking ingredients.</p>
+          </article>
+          <article class="dali-category-card">
+            <span class="dali-category-tag">Refreshments</span>
+            <h3>Snacks &amp; Beverages</h3>
+            <p>Biscuits, chocolates, coffee, juices, dairy drinks, and family snack favorites.</p>
+          </article>
+          <article class="dali-category-card">
+            <span class="dali-category-tag">Hygiene</span>
+            <h3>Personal Care</h3>
+            <p>Bath soaps, shampoos, oral care, tissues, and everyday family hygiene items.</p>
+          </article>
+          <article class="dali-category-card">
+            <span class="dali-category-tag">Home</span>
+            <h3>Household &amp; Cleaning</h3>
+            <p>Laundry detergents, dishwashing liquids, surface cleaners, and home supplies.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="dali-track-band" id="track-ticket">
+      <div class="landing-container dali-track-layout">
+        <div class="dali-track-intro">
+          <h2>Track Your Ticket</h2>
+          <p>Already submitted a resident complaint? Enter your ticket number to check whether it is currently <strong>Pending</strong> or <strong>Resolved</strong>.</p>
+        </div>
+        <div class="track-card">
+          <form method="GET" action="/track" class="track-search-form">
+            <label for="track-ticket-input" class="visually-hidden">Complaint ticket number</label>
+            <input id="track-ticket-input" type="text" name="ticketNo" value="{{trackQuery}}" placeholder="Enter ticket number, e.g. DR-2026-A1B2C3D4" maxlength="24" autocomplete="off" required>
+            <button type="submit" class="button button-primary">Check Status</button>
+          </form>
+
+          {{#if trackedTicket}}
+            <div class="track-result-box" aria-live="polite">
+              <div class="track-result-top">
+                <div>
+                  <span class="track-result-label">Ticket Number</span>
+                  <strong class="track-result-ticket">{{trackedTicket.ticketNo}}</strong>
+                </div>
+                <span class="status-badge-lg status-group-{{statusGroupSlug trackedTicket.status}}">{{trackedTicket.statusCategory}}</span>
+              </div>
+              <p class="track-result-subject">{{trackedTicket.subject}}</p>
+              <div class="track-result-meta">
+                <span><strong>Stage:</strong> {{trackedTicket.status}}</span>
+                <span><strong>Category:</strong> {{trackedTicket.categoryName}}{{#if trackedTicket.productIssueType}} ({{trackedTicket.productIssueType}}){{/if}}</span>
+                <span><strong>Submitted:</strong> {{formatDate trackedTicket.createdAt}}</span>
+                <span><strong>Last updated:</strong> {{formatDate trackedTicket.updatedAt}}</span>
+              </div>
+              {{#if trackedTicket.statusLogs.length}}
+                <div class="track-timeline-wrap">
+                  <h3>Recorded Status History</h3>
+                  <ol class="track-timeline">
+                    {{#each trackedTicket.statusLogs}}
+                      <li>
+                        <span class="track-timeline-dot dot-{{statusGroupSlug this.toStatus}}" aria-hidden="true"></span>
+                        <div>
+                          <div class="track-timeline-row">
+                            <strong>{{this.toStatus}}</strong>
+                            <span class="status-pill status-group-pill-{{statusGroupSlug this.toStatus}}">{{this.statusCategory}}</span>
+                          </div>
+                          <small>{{formatDate this.createdAt}}</small>
+                          {{#if this.note}}<p>{{this.note}}</p>{{/if}}
+                        </div>
+                      </li>
+                    {{/each}}
+                  </ol>
+                </div>
+              {{/if}}
+            </div>
+          {{else if trackNotFound}}
+            <div class="track-empty-box" role="alert">
+              <strong>Ticket “{{trackQuery}}” was not found.</strong>
+              <p>Check the ticket number format (for example, <code>DR-2026-A1B2C3D4</code>) and try again.</p>
+            </div>
+          {{else}}
+            <div class="track-placeholder-box">
+              <p>Enter your <code>DR-</code> ticket number above to see whether our DALI team is actively handling your report (<strong>Pending</strong>) or has resolved it (<strong>Resolved</strong>).</p>
+            </div>
+          {{/if}}
+        </div>
+      </div>
+    </section>
+
+    <section class="dali-report-band" id="complaint-report">
+      <div class="landing-container landing-form-layout">
+        <div class="panel landing-form-panel">
+          <div class="landing-section-head">
+            <h2>Resident Complaint Report</h2>
+            <p class="muted">No customer details or account required. Share your store concern and receive a ticket number immediately.</p>
+          </div>
+
+          {{#if formError}}<div class="alert alert-error" role="alert">{{formError}}</div>{{/if}}
+
+          <form method="POST" action="/complaints/public" enctype="multipart/form-data" class="form-stack">
+            <input type="hidden" name="_csrf" value="{{csrfToken}}">
+
+            <label for="subject">Complaint subject *</label>
+            <input id="subject" type="text" name="subject" value="{{formData.subject}}" maxlength="180" minlength="5" placeholder="A short summary of the concern" required>
+
+            <div class="landing-field-grid">
+              <div>
+                <label for="storeBranch">DALI store / branch <span class="label-hint">Optional</span></label>
+                <input id="storeBranch" type="text" name="storeBranch" value="{{formData.storeBranch}}" placeholder="e.g. Calapan Town Center" maxlength="120">
+              </div>
+              <div>
+                <label for="categoryId">Category *</label>
+                <select id="categoryId" name="categoryId" data-selected="{{formData.categoryId}}" required>
+                  <option value="">Select a category</option>
+                  {{#each categories}}<option value="{{this.id}}" data-category-name="{{lowercase this.name}}">{{this.name}} · {{this.slaHours}}h target</option>{{/each}}
+                </select>
+              </div>
+            </div>
+
+            <div class="product-issue-group" id="product-issue-group" data-selected-issue="{{formData.productIssueType}}" hidden>
+              <label class="product-issue-label">Product quality issue type *</label>
+              <div class="product-issue-choices" role="radiogroup" aria-label="Product quality issue type">
+                <label class="product-issue-option">
+                  <input type="radio" name="productIssueType" value="Expired">
+                  <span class="product-issue-card">
+                    <strong>Expired</strong>
+                    <small>Past expiration date or spoiled</small>
+                  </span>
+                </label>
+                <label class="product-issue-option">
+                  <input type="radio" name="productIssueType" value="Defect">
+                  <span class="product-issue-card">
+                    <strong>Defect</strong>
+                    <small>Quality, taste, or item defect</small>
+                  </span>
+                </label>
+                <label class="product-issue-option">
+                  <input type="radio" name="productIssueType" value="Damage">
+                  <span class="product-issue-card">
+                    <strong>Damage</strong>
+                    <small>Broken, dented, torn, or leaking</small>
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <label for="priority">Urgency</label>
+            <select id="priority" name="priority" data-selected="{{formData.priority}}">
+              <option value="Low">Low</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="High">High</option>
+              <option value="Urgent">Urgent</option>
+            </select>
+
+            <label for="description">Describe what happened *</label>
+            <textarea id="description" name="description" rows="6" minlength="20" maxlength="10000" placeholder="Include the date, store location, item or receipt details, and what happened." required>{{formData.description}}</textarea>
+
+            <label>Attach photo or receipt <span class="label-hint">Optional · JPG, PNG, PDF · up to 5 files, 5 MB each</span></label>
+            <div class="evidence-actions">
+              <input class="evidence-input" id="landing-evidence" type="file" name="evidence" accept="image/jpeg,image/png,application/pdf" multiple>
+              <label class="button button-secondary evidence-button" for="landing-evidence">
+                <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7 9m5-5 5 5M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Choose files or photos
+              </label>
+            </div>
+            <div class="selected-files" aria-live="polite"></div>
+
+            <div class="landing-submit-row">
+              <p class="form-hint">Anonymous filing: no name, email, or phone number is collected.</p>
+              <button type="submit" class="button button-primary">Submit Resident Complaint &amp; Get Ticket Number →</button>
+            </div>
+          </form>
+        </div>
+
+        <aside class="landing-aside-stack">
+          <section class="panel form-aside">
+            <h3>How anonymous reporting works</h3>
+            <ol class="step-list">
+              <li><b>1</b><span><strong>No personal details needed</strong><small>Submit your store or product report without entering a name, email, phone number, or creating an account.</small></span></li>
+              <li><b>2</b><span><strong>Instant Ticket Number</strong><small>You immediately receive a unique <code>DR-</code> ticket code after submitting.</small></span></li>
+              <li><b>3</b><span><strong>Track Pending or Resolved</strong><small>Use your ticket number anytime above to see updates recorded by our team.</small></span></li>
+            </ol>
+          </section>
+          <section class="panel landing-info-panel">
+            <h3>DALI Admin &amp; Staff Portal</h3>
+            <p>Store managers and staff sign in to review received resident complaints, search ticket numbers, and record resolution statuses.</p>
+            {{#if isSignedInAdmin}}
+              <a href="/dashboard" class="text-link">Open Admin Dashboard →</a>
+            {{else}}
+              <a href="/login" class="text-link">Sign in to Admin Portal →</a>
+            {{/if}}
+          </section>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="landing-footer">
+    <div class="landing-container landing-footer-inner">
+      <div class="landing-footer-brand">
+        <img src="/dali-logo.png" alt="DALI logo">
+        <span><strong>DALI Everyday Grocery</strong> · Resident Care &amp; Complaint Portal</span>
+      </div>
+      <div class="landing-footer-links">
+        <a href="#who-we-are">Who We Are</a>
+        <a href="#how-we-work">How We Work</a>
+        <a href="#complaint-report">Resident Complaint</a>
+        <a href="#track-ticket">Track Ticket</a>
+        <a href="/login">Admin / Staff Sign In</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+  (function () {
+    document.querySelectorAll("select[data-selected]").forEach(function (select) {
+      var val = select.getAttribute("data-selected");
+      if (val) select.value = val;
+    });
+
+    var categorySelect = document.getElementById("categoryId");
+    var issueGroup = document.getElementById("product-issue-group");
+    if (categorySelect && issueGroup) {
+      var issueRadios = issueGroup.querySelectorAll('input[name="productIssueType"]');
+      var savedIssue = issueGroup.getAttribute("data-selected-issue");
+      if (savedIssue) {
+        issueRadios.forEach(function (r) {
+          if (r.value === savedIssue) r.checked = true;
+        });
+      }
+      var syncProductIssueVisibility = function () {
+        var selectedOption = categorySelect.options[categorySelect.selectedIndex];
+        var catName = selectedOption ? (selectedOption.getAttribute("data-category-name") || selectedOption.textContent || "").toLowerCase() : "";
+        var isProductQuality = catName.indexOf("product quality") !== -1;
+        issueGroup.hidden = !isProductQuality;
+        issueRadios.forEach(function (r, idx) {
+          r.required = isProductQuality && idx === 0;
+          if (!isProductQuality) r.checked = false;
+        });
+      };
+      categorySelect.addEventListener("change", syncProductIssueVisibility);
+      syncProductIssueVisibility();
+    }
+
+    document.querySelectorAll("[data-copy-ticket]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var ticket = btn.getAttribute("data-copy-ticket");
+        var label = btn.querySelector("span");
+        if (!ticket) return;
+        var markCopied = function () {
+          if (label) label.textContent = "Copied!";
+          setTimeout(function () {
+            if (label) label.textContent = "Copy Ticket Number";
+          }, 2200);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(ticket).then(markCopied).catch(function () {});
+        } else {
+          var temp = document.createElement("textarea");
+          temp.value = ticket;
+          temp.setAttribute("readonly", "");
+          temp.style.position = "absolute";
+          temp.style.left = "-9999px";
+          document.body.appendChild(temp);
+          temp.select();
+          try { document.execCommand("copy"); markCopied(); } catch (e) {}
+          document.body.removeChild(temp);
+        }
+      });
+    });
+  })();
+  </script>
+{{> footer}}

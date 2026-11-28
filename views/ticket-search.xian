@@ -1,0 +1,186 @@
+{{> head}}
+<body class="app-page">
+  <div class="app-shell">
+    {{> app-sidebar}}
+    <main class="main-area">
+      {{> app-header}}
+      <section class="page-content">
+        <div class="page-title-row">
+          <div>
+            <h1>Ticket Search &amp; Status Logs</h1>
+            <p class="muted">Enter a ticket number to see if it is Pending or Resolved, update status in one click, and view recorded status history.</p>
+          </div>
+          <a href="/ticket-search/export.csv?ticketNo={{ticketNo}}&statusFilter={{statusFilter}}" class="button button-secondary">Export CSV ↓</a>
+        </div>
+
+        {{#if updated}}<div class="alert alert-success" role="status">Status updated and recorded under ticket <strong>{{ticketNo}}</strong>.</div>{{/if}}
+
+        <section class="panel ticket-search-panel">
+          <form method="GET" action="/ticket-search" class="ticket-search-bar" role="search">
+            <input type="hidden" name="statusFilter" value="{{statusFilter}}">
+            <div class="ticket-search-field">
+              <label for="ticketNo">Search Complaint by Ticket Number</label>
+              <input id="ticketNo" type="text" name="ticketNo" value="{{ticketNo}}" placeholder="Type or paste ticket number, e.g. DR-2026-A1B2C3D4" maxlength="24" autocomplete="off">
+            </div>
+            <div class="ticket-search-actions">
+              <button type="submit" class="button button-primary">Search Ticket</button>
+              {{#if ticketNo}}<a href="/ticket-search" class="button button-secondary">Clear</a>{{/if}}
+            </div>
+          </form>
+        </section>
+
+        {{#if searchExecuted}}
+          {{#if matchedTicket}}
+            <section class="panel matched-ticket-panel">
+              <div class="matched-ticket-header">
+                <div>
+                  <span class="matched-ticket-code">{{matchedTicket.ticketNo}}</span>
+                  <h2>{{matchedTicket.subject}}</h2>
+                  <p class="muted">{{matchedTicket.Category.name}} · Submitted {{formatDate matchedTicket.createdAt}}</p>
+                </div>
+                <div class="matched-ticket-status-box">
+                  <span class="status-badge-lg status-group-{{statusGroupSlug matchedTicket.status}}">{{statusGroup matchedTicket.status}}</span>
+                  <small>Current Stage: <strong>{{matchedTicket.status}}</strong></small>
+                  <a href="/complaints/{{matchedTicket.id}}" class="button button-secondary button-sm">Open Full Ticket →</a>
+                </div>
+              </div>
+
+              <div class="matched-ticket-grid">
+                <div class="matched-ticket-details">
+                  <h3>Complaint Summary</h3>
+                  <dl class="matched-meta-list">
+                    <div><dt>Store / Branch</dt><dd>{{#if matchedTicket.storeBranch}}{{matchedTicket.storeBranch}}{{else}}Not specified{{/if}}</dd></div>
+                    <div><dt>Category</dt><dd>{{matchedTicket.Category.name}}{{#if matchedTicket.productIssueType}} · <span class="status-pill">{{matchedTicket.productIssueType}}</span>{{/if}}</dd></div>
+                    <div><dt>Priority</dt><dd>{{matchedTicket.priority}}</dd></div>
+                    <div><dt>Service Target</dt><dd>{{formatDate matchedTicket.slaDueAt}}</dd></div>
+                  </dl>
+                  <p class="description-copy">{{matchedTicket.description}}</p>
+
+                  <h3 class="matched-history-heading">Recorded Status History for {{matchedTicket.ticketNo}}</h3>
+                  <ol class="timeline">
+                    {{#each matchedTicket.StatusLogs}}
+                      <li>
+                        <span class="timeline-dot"></span>
+                        <div>
+                          <div class="timeline-status-line">
+                            <strong>{{this.toStatus}}</strong>
+                            <span class="status-pill status-group-pill-{{statusGroupSlug this.toStatus}}">{{this.statusCategory}}</span>
+                          </div>
+                          <small>{{formatDate this.createdAt}} · {{actorDisplay this}}</small>
+                          {{#if this.note}}<p>{{this.note}}</p>{{/if}}
+                        </div>
+                      </li>
+                    {{/each}}
+                  </ol>
+                </div>
+
+                {{#if canManagerQuickUpdate}}
+                  <aside class="matched-ticket-update">
+                    <h3>Quick Status Action</h3>
+                    <p class="muted">Update this ticket in one click or save a custom note below.</p>
+                    <div class="quick-status-buttons">
+                      {{#if (isPendingStatus matchedTicket.status)}}
+                        <form method="POST" action="/complaints/{{matchedTicket.id}}/status">
+                          <input type="hidden" name="_csrf" value="{{csrfToken}}">
+                          <input type="hidden" name="returnTo" value="ticket-search">
+                          <input type="hidden" name="status" value="Resolved">
+                          <button type="submit" class="button button-resolve button-wide">✓ Mark as Resolved (1-Click)</button>
+                        </form>
+                      {{else}}
+                        <form method="POST" action="/complaints/{{matchedTicket.id}}/status">
+                          <input type="hidden" name="_csrf" value="{{csrfToken}}">
+                          <input type="hidden" name="returnTo" value="ticket-search">
+                          <input type="hidden" name="status" value="Investigating">
+                          <button type="submit" class="button button-secondary button-wide">↺ Reopen as Pending</button>
+                        </form>
+                      {{/if}}
+                    </div>
+
+                    <div class="quick-status-divider"><span>Or choose stage &amp; note</span></div>
+
+                    <form method="POST" action="/complaints/{{matchedTicket.id}}/status" class="form-stack">
+                      <input type="hidden" name="_csrf" value="{{csrfToken}}">
+                      <input type="hidden" name="returnTo" value="ticket-search">
+                      <label for="quick-status">Select stage</label>
+                      <select id="quick-status" name="status" required>
+                        {{#each managerStatusOptions}}
+                          <option value="{{this}}">{{this}} ({{statusGroup this}})</option>
+                        {{/each}}
+                      </select>
+                      <label for="quick-note">Status note <span class="label-hint">Optional</span></label>
+                      <textarea id="quick-note" name="note" rows="3" maxlength="2000" placeholder="Optional note for the status log..."></textarea>
+                      <button type="submit" class="button button-primary button-wide">Save Status Record</button>
+                    </form>
+                  </aside>
+                {{/if}}
+              </div>
+            </section>
+          {{else if partialMatches.length}}
+            <section class="panel list-panel">
+              <div class="panel-heading">
+                <div><h2>Matching Tickets ({{partialMatches.length}})</h2><p class="muted">Click a ticket number to inspect and update its status.</p></div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Ticket Number</th><th>Store / Branch</th><th>Complaint</th><th>Status</th><th>Created</th><th>Action</th></tr></thead>
+                  <tbody>
+                    {{#each partialMatches}}
+                      <tr>
+                        <td><a class="ticket-link" href="/ticket-search?ticketNo={{this.ticketNo}}">{{this.ticketNo}}</a></td>
+                        <td>{{#if this.storeBranch}}{{this.storeBranch}}{{else}}—{{/if}}</td>
+                        <td><a class="table-primary subject-link" href="/ticket-search?ticketNo={{this.ticketNo}}">{{this.subject}}</a></td>
+                        <td><span class="status-pill status-group-pill-{{statusGroupSlug this.status}}">{{statusGroup this.status}}</span><small class="table-secondary">{{this.status}}</small></td>
+                        <td class="table-date">{{formatDate this.createdAt}}</td>
+                        <td><a href="/ticket-search?ticketNo={{this.ticketNo}}" class="button button-secondary button-sm">Select →</a></td>
+                      </tr>
+                    {{/each}}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          {{else}}
+            <div class="alert alert-warning" role="status">No complaint found matching ticket number <strong>{{ticketNo}}</strong>.</div>
+          {{/if}}
+        {{/if}}
+
+        <section class="panel list-panel records-panel">
+          <div class="panel-heading complaints-toolbar">
+            <div>
+              <h2>Recorded Status Data by Ticket Number</h2>
+              <p class="muted">Click any ticket number below to load its full status card above.</p>
+            </div>
+            <div class="filter-pills" role="navigation" aria-label="Filter recorded statuses">
+              <a class="filter-pill {{#if isAllStatus}}active{{/if}}" href="/ticket-search?ticketNo={{ticketNo}}">All ({{totalRecords}})</a>
+              <a class="filter-pill {{#if isPendingStatusFilter}}active{{/if}}" href="/ticket-search?ticketNo={{ticketNo}}&statusFilter=pending">Pending ({{pendingRecords}})</a>
+              <a class="filter-pill {{#if isResolvedStatusFilter}}active{{/if}}" href="/ticket-search?ticketNo={{ticketNo}}&statusFilter=resolved">Resolved ({{resolvedRecords}})</a>
+              <a class="filter-pill {{#if isRejectedStatusFilter}}active{{/if}}" href="/ticket-search?ticketNo={{ticketNo}}&statusFilter=rejected">Rejected ({{rejectedRecords}})</a>
+            </div>
+          </div>
+
+          {{#if statusRecords.length}}
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Ticket Number</th><th>Status</th><th>Stage Transition</th><th>Store / Branch</th><th>Recorded By</th><th>Note</th><th>Recorded At</th></tr></thead>
+                <tbody>
+                  {{#each statusRecords}}
+                    <tr>
+                      <td><a class="ticket-link" href="/ticket-search?ticketNo={{this.ticketNo}}">{{this.ticketNo}}</a></td>
+                      <td><span class="status-pill status-group-pill-{{statusGroupSlug this.toStatus}}">{{this.statusCategory}}</span></td>
+                      <td>{{#if this.fromStatus}}{{this.fromStatus}} → {{/if}}<strong>{{this.toStatus}}</strong></td>
+                      <td>{{#if this.Complaint.storeBranch}}{{this.Complaint.storeBranch}}{{else}}—{{/if}}</td>
+                      <td>{{actorDisplay this}}</td>
+                      <td class="record-note-cell">{{#if this.note}}{{this.note}}{{else}}—{{/if}}</td>
+                      <td class="table-date">{{formatDate this.createdAt}}</td>
+                    </tr>
+                  {{/each}}
+                </tbody>
+              </table>
+            </div>
+          {{else}}
+            <div class="empty-state"><h3>No status records match this filter</h3><p>Status records are automatically created whenever a complaint is filed or updated.</p></div>
+          {{/if}}
+        </section>
+      </section>
+    </main>
+  </div>
+{{> footer}}

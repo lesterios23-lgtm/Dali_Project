@@ -27,6 +27,7 @@
 import "dotenv/config";
 import { Sequelize } from "sequelize";
 import { Category, sequelize } from "./models/daliModels.js";
+import { ensureSchema } from "./utils/ensureSchema.js";
 import inquirer from "inquirer";
 
 const database = process.env.DB_NAME || "DaliResolve";
@@ -71,6 +72,7 @@ try {
   }
 
   await sequelize.sync();
+  await ensureSchema();
   const [userColumns] = await sequelize.query("SHOW COLUMNS FROM `users`");
   const columnNames = new Set(userColumns.map((column) => column.Field));
   if (!columnNames.has("role")) {

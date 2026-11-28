@@ -2,6 +2,9 @@ import { DataTypes } from "sequelize";
 import { sequelize } from "./db.js";
 import { User } from "./userModel.js";
 import { PasswordResetCode } from "./passwordResetModel.js";
+import {
+  ComplaintRef, ComplaintReferral, QualityFindingLink
+} from "./integrationModels.js";
 
 export const Category = sequelize.define("Category", {
   name: { type: DataTypes.STRING(100), allowNull: false, unique: true },
@@ -12,6 +15,11 @@ export const Category = sequelize.define("Category", {
 
 export const Complaint = sequelize.define("Complaint", {
   ticketNo: { type: DataTypes.STRING(24), allowNull: false, unique: true },
+  customerName: { type: DataTypes.STRING(120), allowNull: true },
+  customerEmail: { type: DataTypes.STRING(254), allowNull: true },
+  customerPhone: { type: DataTypes.STRING(30), allowNull: true },
+  storeBranch: { type: DataTypes.STRING(120), allowNull: true },
+  productIssueType: { type: DataTypes.STRING(40), allowNull: true },
   subject: { type: DataTypes.STRING(180), allowNull: false },
   description: { type: DataTypes.TEXT, allowNull: false },
   priority: {
@@ -37,8 +45,15 @@ export const Assignment = sequelize.define("Assignment", {
 }, { tableName: "assignments" });
 
 export const StatusLog = sequelize.define("StatusLog", {
+  ticketNo: { type: DataTypes.STRING(24), allowNull: true },
   fromStatus: { type: DataTypes.STRING(40), allowNull: true },
   toStatus: { type: DataTypes.STRING(40), allowNull: false },
+  statusCategory: {
+    type: DataTypes.ENUM("Pending", "Resolved", "Rejected"),
+    allowNull: false,
+    defaultValue: "Pending"
+  },
+  actorName: { type: DataTypes.STRING(120), allowNull: true },
   note: { type: DataTypes.TEXT, allowNull: true }
 }, { tableName: "status_logs" });
 
@@ -69,8 +84,8 @@ export const Feedback = sequelize.define("Feedback", {
   comment: { type: DataTypes.TEXT, allowNull: true }
 }, { tableName: "feedback" });
 
-User.hasMany(Complaint, { as: "submittedComplaints", foreignKey: { name: "customerId", allowNull: false } });
-Complaint.belongsTo(User, { as: "customer", foreignKey: { name: "customerId", allowNull: false } });
+User.hasMany(Complaint, { as: "submittedComplaints", foreignKey: { name: "customerId", allowNull: true } });
+Complaint.belongsTo(User, { as: "customer", foreignKey: { name: "customerId", allowNull: true } });
 Category.hasMany(Complaint, { foreignKey: { name: "categoryId", allowNull: false } });
 Complaint.belongsTo(Category, { foreignKey: { name: "categoryId", allowNull: false } });
 
@@ -83,8 +98,8 @@ Assignment.belongsTo(User, { as: "assigner", foreignKey: { name: "assignedBy", a
 
 Complaint.hasMany(StatusLog, { foreignKey: { name: "complaintId", allowNull: false } });
 StatusLog.belongsTo(Complaint, { foreignKey: { name: "complaintId", allowNull: false } });
-User.hasMany(StatusLog, { foreignKey: { name: "changedBy", allowNull: false } });
-StatusLog.belongsTo(User, { as: "actor", foreignKey: { name: "changedBy", allowNull: false } });
+User.hasMany(StatusLog, { foreignKey: { name: "changedBy", allowNull: true } });
+StatusLog.belongsTo(User, { as: "actor", foreignKey: { name: "changedBy", allowNull: true } });
 
 Complaint.hasMany(Comment, { foreignKey: { name: "complaintId", allowNull: false } });
 Comment.belongsTo(Complaint, { foreignKey: { name: "complaintId", allowNull: false } });
@@ -93,8 +108,8 @@ Comment.belongsTo(User, { as: "author", foreignKey: { name: "authorId", allowNul
 
 Complaint.hasMany(Attachment, { foreignKey: { name: "complaintId", allowNull: false } });
 Attachment.belongsTo(Complaint, { foreignKey: { name: "complaintId", allowNull: false } });
-User.hasMany(Attachment, { foreignKey: { name: "uploadedBy", allowNull: false } });
-Attachment.belongsTo(User, { as: "uploader", foreignKey: { name: "uploadedBy", allowNull: false } });
+User.hasMany(Attachment, { foreignKey: { name: "uploadedBy", allowNull: true } });
+Attachment.belongsTo(User, { as: "uploader", foreignKey: { name: "uploadedBy", allowNull: true } });
 
 User.hasMany(Notification, { foreignKey: { name: "userId", allowNull: false } });
 Notification.belongsTo(User, { foreignKey: { name: "userId", allowNull: false } });
@@ -109,4 +124,6 @@ Feedback.belongsTo(User, { as: "customer", foreignKey: { name: "customerId", all
 User.hasMany(PasswordResetCode, { foreignKey: { name: "userId", allowNull: false }, onDelete: "CASCADE" });
 PasswordResetCode.belongsTo(User, { foreignKey: { name: "userId", allowNull: false } });
 
-export { User, PasswordResetCode, sequelize };
+export {
+  User, PasswordResetCode, ComplaintRef, ComplaintReferral, QualityFindingLink, sequelize
+};
