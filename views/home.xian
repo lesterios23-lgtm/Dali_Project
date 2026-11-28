@@ -13,7 +13,7 @@
         <a href="#track-ticket">Track Ticket</a>
       </nav>
       <div class="dali-header-actions">
-        <a href="#complaint-report" class="button button-primary">Resident Complaint</a>
+        <button type="button" class="button button-primary" data-open-complaint-modal>Resident Complaint</button>
         {{#if isSignedInAdmin}}
           <a href="/dashboard" class="button button-secondary">Admin Dashboard →</a>
         {{else}}
@@ -68,7 +68,7 @@
           <h1>Everyday Low Prices.<br>Highest Quality.</h1>
           <p class="dali-hero-lead">DALI Everyday Grocery brings essential food and household products right to your neighborhood. Have a store or product concern? Submit an anonymous resident complaint with no personal details required.</p>
           <div class="dali-hero-actions">
-            <a href="#complaint-report" class="button button-white-brand">File Resident Complaint →</a>
+            <button type="button" class="button button-white-brand" data-open-complaint-modal>File Resident Complaint →</button>
             {{#if isSignedInAdmin}}
               <a href="/dashboard" class="button button-hero-outline">Admin Dashboard →</a>
             {{else}}
@@ -106,7 +106,7 @@
             <div><dt>Complaint Filing</dt><dd>Anonymous · Ticket issued instantly</dd></div>
           </dl>
           <div class="dali-store-card-links">
-            <a href="#complaint-report" class="button button-primary button-wide">File a Resident Complaint</a>
+            <button type="button" class="button button-primary button-wide" data-open-complaint-modal>File a Resident Complaint</button>
             <a href="#track-ticket" class="dali-card-secondary-link">Already have a ticket number? Check status →</a>
           </div>
         </aside>
@@ -273,111 +273,115 @@
     </section>
 
     <section class="dali-report-band" id="complaint-report">
-      <div class="landing-container landing-form-layout">
-        <div class="panel landing-form-panel">
-          <div class="landing-section-head">
-            <h2>Resident Complaint Report</h2>
-            <p class="muted">No customer details or account required. Share your store concern and receive a ticket number immediately.</p>
+      <div class="landing-container">
+        <div class="panel dali-report-cta-card">
+          <div class="dali-report-cta-copy">
+            <h2>Have a Store or Product Concern?</h2>
+            <p class="muted">Submit an anonymous Resident Complaint Report in seconds—no name, email, phone number, or account required. You will receive an instant complaint ticket number to track progress from Pending to Resolved.</p>
+            <div class="dali-report-cta-steps">
+              <span><strong>1.</strong> Click File Resident Complaint</span>
+              <span><strong>2.</strong> Receive your <code>DR-</code> ticket number</span>
+              <span><strong>3.</strong> Track Pending or Resolved anytime</span>
+            </div>
           </div>
-
-          {{#if formError}}<div class="alert alert-error" role="alert">{{formError}}</div>{{/if}}
-
-          <form method="POST" action="/complaints/public" enctype="multipart/form-data" class="form-stack">
-            <input type="hidden" name="_csrf" value="{{csrfToken}}">
-
-            <label for="subject">Complaint subject *</label>
-            <input id="subject" type="text" name="subject" value="{{formData.subject}}" maxlength="180" minlength="5" placeholder="A short summary of the concern" required>
-
-            <div class="landing-field-grid">
-              <div>
-                <label for="storeBranch">DALI store / branch <span class="label-hint">Optional</span></label>
-                <input id="storeBranch" type="text" name="storeBranch" value="{{formData.storeBranch}}" placeholder="e.g. Calapan Town Center" maxlength="120">
-              </div>
-              <div>
-                <label for="categoryId">Category *</label>
-                <select id="categoryId" name="categoryId" data-selected="{{formData.categoryId}}" required>
-                  <option value="">Select a category</option>
-                  {{#each categories}}<option value="{{this.id}}" data-category-name="{{lowercase this.name}}">{{this.name}} · {{this.slaHours}}h target</option>{{/each}}
-                </select>
-              </div>
-            </div>
-
-            <div class="product-issue-group" id="product-issue-group" data-selected-issue="{{formData.productIssueType}}" hidden>
-              <label class="product-issue-label">Product quality issue type *</label>
-              <div class="product-issue-choices" role="radiogroup" aria-label="Product quality issue type">
-                <label class="product-issue-option">
-                  <input type="radio" name="productIssueType" value="Expired">
-                  <span class="product-issue-card">
-                    <strong>Expired</strong>
-                    <small>Past expiration date or spoiled</small>
-                  </span>
-                </label>
-                <label class="product-issue-option">
-                  <input type="radio" name="productIssueType" value="Defect">
-                  <span class="product-issue-card">
-                    <strong>Defect</strong>
-                    <small>Quality, taste, or item defect</small>
-                  </span>
-                </label>
-                <label class="product-issue-option">
-                  <input type="radio" name="productIssueType" value="Damage">
-                  <span class="product-issue-card">
-                    <strong>Damage</strong>
-                    <small>Broken, dented, torn, or leaking</small>
-                  </span>
-                </label>
-              </div>
-            </div>
-
-            <label for="priority">Urgency</label>
-            <select id="priority" name="priority" data-selected="{{formData.priority}}">
-              <option value="Low">Low</option>
-              <option value="Medium" selected>Medium</option>
-              <option value="High">High</option>
-              <option value="Urgent">Urgent</option>
-            </select>
-
-            <label for="description">Describe what happened *</label>
-            <textarea id="description" name="description" rows="6" minlength="20" maxlength="10000" placeholder="Include the date, store location, item or receipt details, and what happened." required>{{formData.description}}</textarea>
-
-            <label>Attach photo or receipt <span class="label-hint">Optional · JPG, PNG, PDF · up to 5 files, 5 MB each</span></label>
-            <div class="evidence-actions">
-              <input class="evidence-input" id="landing-evidence" type="file" name="evidence" accept="image/jpeg,image/png,application/pdf" multiple>
-              <label class="button button-secondary evidence-button" for="landing-evidence">
-                <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7 9m5-5 5 5M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                Choose files or photos
-              </label>
-            </div>
-            <div class="selected-files" aria-live="polite"></div>
-
-            <div class="landing-submit-row">
-              <p class="form-hint">Anonymous filing: no name, email, or phone number is collected.</p>
-              <button type="submit" class="button button-primary">Submit Resident Complaint &amp; Get Ticket Number →</button>
-            </div>
-          </form>
+          <div class="dali-report-cta-actions">
+            <button type="button" class="button button-primary" data-open-complaint-modal>File Resident Complaint →</button>
+            <a href="#track-ticket" class="button button-secondary">Track Existing Ticket</a>
+          </div>
         </div>
-
-        <aside class="landing-aside-stack">
-          <section class="panel form-aside">
-            <h3>How anonymous reporting works</h3>
-            <ol class="step-list">
-              <li><b>1</b><span><strong>No personal details needed</strong><small>Submit your store or product report without entering a name, email, phone number, or creating an account.</small></span></li>
-              <li><b>2</b><span><strong>Instant Ticket Number</strong><small>You immediately receive a unique <code>DR-</code> ticket code after submitting.</small></span></li>
-              <li><b>3</b><span><strong>Track Pending or Resolved</strong><small>Use your ticket number anytime above to see updates recorded by our team.</small></span></li>
-            </ol>
-          </section>
-          <section class="panel landing-info-panel">
-            <h3>DALI Admin &amp; Staff Portal</h3>
-            <p>Store managers and staff sign in to review received resident complaints, search ticket numbers, and record resolution statuses.</p>
-            {{#if isSignedInAdmin}}
-              <a href="/dashboard" class="text-link">Open Admin Dashboard →</a>
-            {{else}}
-              <a href="/login" class="text-link">Sign in to Admin Portal →</a>
-            {{/if}}
-          </section>
-        </aside>
       </div>
     </section>
+
+    <div class="modal-backdrop complaint-modal-backdrop" id="complaint-report-modal" {{#unless formError}}hidden{{/unless}}>
+      <section class="complaint-modal-card" role="dialog" aria-modal="true" aria-labelledby="complaint-modal-title">
+        <div class="complaint-modal-head">
+          <div>
+            <h2 id="complaint-modal-title">Resident Complaint Report</h2>
+            <p class="muted">No customer details or account required. Share your store concern and receive a ticket number immediately.</p>
+          </div>
+          <button type="button" class="icon-button complaint-modal-close" data-close-complaint-modal aria-label="Close complaint report form">×</button>
+        </div>
+
+        {{#if formError}}<div class="alert alert-error" role="alert">{{formError}}</div>{{/if}}
+
+        <form method="POST" action="/complaints/public" enctype="multipart/form-data" class="form-stack">
+          <input type="hidden" name="_csrf" value="{{csrfToken}}">
+
+          <label for="subject">Complaint subject *</label>
+          <input id="subject" type="text" name="subject" value="{{formData.subject}}" maxlength="180" minlength="5" placeholder="A short summary of the concern" required>
+
+          <div class="landing-field-grid">
+            <div>
+              <label for="storeBranch">DALI store / branch <span class="label-hint">Optional</span></label>
+              <input id="storeBranch" type="text" name="storeBranch" value="{{formData.storeBranch}}" placeholder="e.g. Calapan Town Center" maxlength="120">
+            </div>
+            <div>
+              <label for="categoryId">Category *</label>
+              <select id="categoryId" name="categoryId" data-selected="{{formData.categoryId}}" required>
+                <option value="">Select a category</option>
+                {{#each categories}}<option value="{{this.id}}" data-category-name="{{lowercase this.name}}">{{this.name}} · {{this.slaHours}}h target</option>{{/each}}
+              </select>
+            </div>
+          </div>
+
+          <div class="product-issue-group" id="product-issue-group" data-selected-issue="{{formData.productIssueType}}" hidden>
+            <label class="product-issue-label">Product quality issue type *</label>
+            <div class="product-issue-choices" role="radiogroup" aria-label="Product quality issue type">
+              <label class="product-issue-option">
+                <input type="radio" name="productIssueType" value="Expired">
+                <span class="product-issue-card">
+                  <strong>Expired</strong>
+                  <small>Past expiration date or spoiled</small>
+                </span>
+              </label>
+              <label class="product-issue-option">
+                <input type="radio" name="productIssueType" value="Defect">
+                <span class="product-issue-card">
+                  <strong>Defect</strong>
+                  <small>Quality, taste, or item defect</small>
+                </span>
+              </label>
+              <label class="product-issue-option">
+                <input type="radio" name="productIssueType" value="Damage">
+                <span class="product-issue-card">
+                  <strong>Damage</strong>
+                  <small>Broken, dented, torn, or leaking</small>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <label for="priority">Urgency</label>
+          <select id="priority" name="priority" data-selected="{{formData.priority}}">
+            <option value="Low">Low</option>
+            <option value="Medium" selected>Medium</option>
+            <option value="High">High</option>
+            <option value="Urgent">Urgent</option>
+          </select>
+
+          <label for="description">Describe what happened *</label>
+          <textarea id="description" name="description" rows="5" minlength="20" maxlength="10000" placeholder="Include the date, store location, item or receipt details, and what happened." required>{{formData.description}}</textarea>
+
+          <label>Attach photo or receipt <span class="label-hint">Optional · JPG, PNG, PDF · up to 5 files, 5 MB each</span></label>
+          <div class="evidence-actions">
+            <input class="evidence-input" id="landing-evidence" type="file" name="evidence" accept="image/jpeg,image/png,application/pdf" multiple>
+            <label class="button button-secondary evidence-button" for="landing-evidence">
+              <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7 9m5-5 5 5M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Choose files or photos
+            </label>
+          </div>
+          <div class="selected-files" aria-live="polite"></div>
+
+          <div class="landing-submit-row complaint-modal-footer">
+            <p class="form-hint">Anonymous filing: no name, email, or phone number is collected.</p>
+            <div class="complaint-modal-actions">
+              <button type="button" class="button button-secondary" data-close-complaint-modal>Cancel</button>
+              <button type="submit" class="button button-primary">Submit Resident Complaint &amp; Get Ticket Number →</button>
+            </div>
+          </div>
+        </form>
+      </section>
+    </div>
   </main>
 
   <footer class="landing-footer">
@@ -389,7 +393,7 @@
       <div class="landing-footer-links">
         <a href="#who-we-are">Who We Are</a>
         <a href="#how-we-work">How We Work</a>
-        <a href="#complaint-report">Resident Complaint</a>
+        <a href="#complaint-report" data-open-complaint-modal>Resident Complaint</a>
         <a href="#track-ticket">Track Ticket</a>
         <a href="/login">Admin / Staff Sign In</a>
       </div>
@@ -398,6 +402,59 @@
 
   <script>
   (function () {
+    var complaintModal = document.getElementById("complaint-report-modal");
+    var lastComplaintTrigger = null;
+
+    function openComplaintModal(trigger) {
+      if (!complaintModal) return;
+      lastComplaintTrigger = trigger || document.activeElement;
+      complaintModal.hidden = false;
+      document.body.classList.add("modal-open");
+      var subjectInput = document.getElementById("subject");
+      if (subjectInput) subjectInput.focus({ preventScroll: true });
+    }
+
+    function closeComplaintModal() {
+      if (!complaintModal || complaintModal.hidden) return;
+      complaintModal.hidden = true;
+      document.body.classList.remove("modal-open");
+      if (lastComplaintTrigger && lastComplaintTrigger.focus) {
+        lastComplaintTrigger.focus();
+      }
+    }
+
+    if (complaintModal && !complaintModal.hidden) {
+      document.body.classList.add("modal-open");
+    }
+
+    document.querySelectorAll("[data-open-complaint-modal]").forEach(function (btn) {
+      btn.addEventListener("click", function (event) {
+        event.preventDefault();
+        openComplaintModal(btn);
+      });
+    });
+
+    document.querySelectorAll("[data-close-complaint-modal]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        closeComplaintModal();
+      });
+    });
+
+    if (complaintModal) {
+      complaintModal.addEventListener("click", function (event) {
+        if (event.target === complaintModal) closeComplaintModal();
+      });
+    }
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && complaintModal && !complaintModal.hidden) {
+        closeComplaintModal();
+      }
+    });
+
+    if (window.location.hash === "#complaint-report") {
+      openComplaintModal();
+    }
     document.querySelectorAll("select[data-selected]").forEach(function (select) {
       var val = select.getAttribute("data-selected");
       if (val) select.value = val;
